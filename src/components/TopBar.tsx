@@ -14,7 +14,7 @@ function DemandBar({ label, value, cls }: { label: string; value: number; cls: s
 }
 const SPEED_ICONS = ['⏸', '▶', '▶▶', '▶▶▶'];
 const SPEED_TITLES = ['Pause (space)', 'Normal speed', 'Fast', 'Cheetah'];
-export function TopBar({ onZoom, onOpenBudget, onOpenLaws, onOpenMenu }: { onZoom: (factor: number) => void; onOpenBudget: () => void; onOpenLaws: () => void; onOpenMenu: () => void }) {
+export function TopBar({ onZoom, onOpenBudget, onOpenLaws, onOpenDeals, onOpenMenu }: { onZoom: (factor: number) => void; onOpenBudget: () => void; onOpenLaws: () => void; onOpenDeals: () => void; onOpenMenu: () => void }) {
   const hud = useHud();
   const store = useGameStore();
   return (
@@ -35,6 +35,7 @@ export function TopBar({ onZoom, onOpenBudget, onOpenLaws, onOpenMenu }: { onZoo
       <div className="spacer" />
       <button className="btn bevel" title="City budget &amp; taxes" onClick={onOpenBudget}>📊 Budget</button>
       <button className="btn bevel" title="City ordinances" onClick={onOpenLaws}>📜 Laws</button>
+      <button className="btn bevel" title="Neighbor deals" onClick={onOpenDeals}>🤝 Deals</button>
       <button className="btn bevel" title="Save / load city" onClick={onOpenMenu}>💾 City</button>
       <div id="speedbox">
         {SPEED_ICONS.map((icon, i) => (

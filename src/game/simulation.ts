@@ -4,6 +4,7 @@ import { PLANTS } from './plants';
 import { WASTEWORKS } from './wasteworks';
 import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from './civics';
 import { ZERO_EFFECTS, type OrdEffects } from './ordinances';
+import { ZERO_NEIGHBOR, type NeighborEffects } from './neighbors';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
 import type { BudgetReport, Demand, TaxRates, ZoneType } from './types';
@@ -76,7 +77,7 @@ export function computeServices(map: GameMap, valueDelta = 0, pollutionMult = 1)
       t.value = clamp(v, 0, 1);
     }
 }
-export function processWaste(map: GameMap, extraReduce = 0): WasteReport {
+export function processWaste(map: GameMap, extraReduce = 0, extraGarbage = 0): WasteReport {
   let raw = 0, incinCap = 0, recyclers = 0;
   const landfills: Array<{ x: number; y: number }> = [];
   for (let y = 0; y < N; y++)
@@ -90,7 +91,7 @@ export function processWaste(map: GameMap, extraReduce = 0): WasteReport {
       else if (t.lvl < 100) landfills.push({ x, y });
     }
   const reduce = Math.min(0.75, recyclers * WASTEWORKS.recycling.reduce + extraReduce);
-  const generated = Math.max(0, raw * (1 - reduce));
+  const generated = Math.max(0, raw * (1 - reduce) + extraGarbage);
   const landfillCap = landfills.length * WASTEWORKS.landfill.capacity;
   const capacity = incinCap + landfillCap;
   const burned = Math.min(generated, incinCap);
@@ -125,7 +126,7 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
       else if (d < -0.45 && t.lvl > 0 && rand() < -d * 0.25) t.lvl--;
     }
 }
-export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordinanceCost = 0): BudgetReport {
+export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordinanceCost = 0, neighborCost = 0): BudgetReport {
   let roads = 0, wires = 0, pipes = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0, civicMaint = 0;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -156,19 +157,21 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordin
     waste: Math.round(wasteMaint),
     civic: Math.round(civicMaint),
     ordinances: Math.round(ordinanceCost),
+    neighbors: Math.round(neighborCost),
     total: 0,
   };
-  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic + expense.ordinances;
+  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic + expense.ordinances + expense.neighbors;
   return { income, expense, net: income.total - expense.total, funds: 0, taxRates: { ...tax } };
 }
-export function simulateMonth(map: GameMap, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS, ordinanceCost = 0): MonthResult {
-  recomputePower(map, 1 + eff.powerBoost);
-  recomputeWater(map, 1 + eff.waterBoost);
+// Lightweight traffic heatmap: a road's load tracks built-up activity around it.
+export function simulateMonth(map: GameMap, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS, ordinanceCost = 0, nb: NeighborEffects = ZERO_NEIGHBOR): MonthResult {
+  recomputePower(map, 1 + eff.powerBoost, nb.powerFlat);
+  recomputeWater(map, 1 + eff.waterBoost, nb.waterFlat);
   computeServices(map, eff.valueDelta, 1 - eff.pollutionRelief);
   const census = takeCensus(map);
   const demand = computeDemand(census, tax, eff);
-  const waste = processWaste(map, eff.garbageReduce);
+  const waste = processWaste(map, eff.garbageReduce, nb.garbageFlat);
   developZones(map, demand, Math.random, waste.ok);
-  const budget = computeBudget(map, census, tax, ordinanceCost);
+  const budget = computeBudget(map, census, tax, ordinanceCost, nb.monthly);
   return { census, demand, budget, waste, net: budget.net };
 }

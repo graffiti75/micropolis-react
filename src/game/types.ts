@@ -28,6 +28,8 @@ export type CivicId = 'police' | 'fire' | 'school' | 'hospital';
 export type OrdinanceId =
   | 'powerConservation' | 'waterConservation' | 'recyclingProgram' | 'proBusiness'
   | 'homeownerGrants' | 'gambling' | 'beautification' | 'cleanAir';
+export type DealId =
+  | 'buyPower' | 'sellPower' | 'buyWater' | 'sellWater' | 'exportTrash' | 'importTrash';
 export interface Demand { R: number; C: number; I: number; }
 export interface TaxRates { R: number; C: number; I: number; }
 export type SpeedSetting = 0 | 1 | 2 | 3;
@@ -35,7 +37,7 @@ export interface Camera { x: number; y: number; z: number; }
 export interface GridPoint { gx: number; gy: number; }
 export interface BudgetReport {
   income: { R: number; C: number; I: number; total: number };
-  expense: { roads: number; wires: number; pipes: number; parks: number; plants: number; pumps: number; waste: number; civic: number; ordinances: number; total: number };
+  expense: { roads: number; wires: number; pipes: number; parks: number; plants: number; pumps: number; waste: number; civic: number; ordinances: number; neighbors: number; total: number };
   net: number;
   funds: number;
   taxRates: TaxRates;
@@ -45,6 +47,7 @@ export interface HudSnapshot {
   demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId;
   selectedPlant: PlantId; selectedWaste: WasteId; selectedCivic: CivicId;
   ordinances: Record<OrdinanceId, boolean>;
+  deals: Record<DealId, boolean>;
   monthlyNet: number; inspected: GridPoint | null; mapVersion: number;
   toast: { id: number; text: string } | null;
 }

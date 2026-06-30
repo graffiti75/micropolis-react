@@ -9,8 +9,9 @@ import { PLANTS, PLANT_ORDER } from './plants';
 import { WASTEWORKS, WASTE_ORDER } from './wasteworks';
 import { CIVICS, CIVIC_ORDER } from './civics';
 import { ORDINANCES, aggregateOrdinances, defaultOrdinances, ordinanceMonthlyCost, type OrdinanceState } from './ordinances';
+import { DEALS, aggregateDeals, defaultDeals, type DealState } from './neighbors';
 import { decodeSaveInto, encodeSave, saveSize, type SaveData } from './save';
-import type { BudgetReport, CivicId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, WasteId, ZoneType } from './types';
+import type { BudgetReport, CivicId, DealId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, WasteId, ZoneType } from './types';
 
 export class GameStore {
   readonly map: GameMap;
@@ -23,6 +24,7 @@ export class GameStore {
   demand: Demand = { R: 0.4, C: 0, I: 0 };
   taxRates: TaxRates = defaultTaxRates();
   ordinances: OrdinanceState = defaultOrdinances();
+  deals: DealState = defaultDeals();
   monthlyNet = 0;
   speed: SpeedSetting = 1;
   tool: ToolId = 'select';
@@ -63,13 +65,15 @@ export class GameStore {
       demand: { ...this.demand }, taxRates: { ...this.taxRates }, speed: this.speed, tool: this.tool,
       selectedPlant: this.selectedPlant, selectedWaste: this.selectedWaste, selectedCivic: this.selectedCivic,
       ordinances: { ...this.ordinances },
+      deals: { ...this.deals },
       monthlyNet: this.monthlyNet, inspected: this.inspected, mapVersion: this.mapVersion, toast: this.toast,
     };
   }
   private recomputeUtilities(): void {
     const eff = aggregateOrdinances(this.ordinances);
-    recomputePower(this.map, 1 + eff.powerBoost);
-    recomputeWater(this.map, 1 + eff.waterBoost);
+    const nb = aggregateDeals(this.deals);
+    recomputePower(this.map, 1 + eff.powerBoost, nb.powerFlat);
+    recomputeWater(this.map, 1 + eff.waterBoost, nb.waterFlat);
     computeServices(this.map, eff.valueDelta, 1 - eff.pollutionRelief);
   }
   private refreshStats(): void {
@@ -145,6 +149,13 @@ export class GameStore {
     this.news.push(`${ORDINANCES[id].name} ${this.ordinances[id] ? 'enacted' : 'repealed'} …`);
     this.notify();
   }
+  toggleDeal(id: DealId): void {
+    this.deals[id] = !this.deals[id];
+    this.recomputeUtilities();
+    this.refreshStats();
+    this.news.push(`Deal with ${DEALS[id].neighbor} ${this.deals[id] ? 'signed' : 'cancelled'} …`);
+    this.notify();
+  }
   inspect(point: GridPoint | null): void { this.inspected = point; this.notify(); }
   showToast(text: string): void { this.toast = { id: ++this.toastId, text }; this.notify(); }
 
@@ -182,13 +193,13 @@ export class GameStore {
 
   getBudgetReport(): BudgetReport {
     const census = takeCensus(this.map);
-    const report = computeBudget(this.map, census, this.taxRates, ordinanceMonthlyCost(this.ordinances, census.pop));
+    const report = computeBudget(this.map, census, this.taxRates, ordinanceMonthlyCost(this.ordinances, census.pop), aggregateDeals(this.deals).monthly);
     report.funds = this.funds;
     return report;
   }
 
   exportSave(name?: string): SaveData {
-    return encodeSave({ map: this.map, funds: this.funds, month: this.month, year: this.year, tax: this.taxRates, ordinances: this.ordinances }, name);
+    return encodeSave({ map: this.map, funds: this.funds, month: this.month, year: this.year, tax: this.taxRates, ordinances: this.ordinances, deals: this.deals }, name);
   }
   /** Rebuild this.map in place (preserving the array reference the canvas holds). */
   private rebuildMap(): void {
@@ -206,6 +217,7 @@ export class GameStore {
     this.year = scalars.year;
     this.taxRates = { ...scalars.tax };
     this.ordinances = scalars.ordinances;
+    this.deals = scalars.deals;
     this.inspected = null;
     this.recomputeUtilities();
     this.refreshStats();
@@ -221,6 +233,7 @@ export class GameStore {
     this.year = 2000;
     this.taxRates = defaultTaxRates();
     this.ordinances = defaultOrdinances();
+    this.deals = defaultDeals();
     this.selectedPlant = 'coal';
     this.selectedWaste = 'landfill';
     this.selectedCivic = 'police';
@@ -237,7 +250,7 @@ export class GameStore {
     if (now - this.lastSimAt < SPEED_MS[this.speed]) return;
     this.lastSimAt = now;
     const eff = aggregateOrdinances(this.ordinances);
-    const result = simulateMonth(this.map, this.taxRates, eff, ordinanceMonthlyCost(this.ordinances, this.pop));
+    const result = simulateMonth(this.map, this.taxRates, eff, ordinanceMonthlyCost(this.ordinances, this.pop), aggregateDeals(this.deals));
     this.pop = result.census.pop;
     this.jobs = result.census.jobs;
     this.demand = result.demand;
