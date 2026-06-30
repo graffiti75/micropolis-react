@@ -53,6 +53,21 @@ html, body, #root { height: 100%; overflow: hidden; background: #06141a; }
 .modal-close { cursor: pointer; color: #b9d4d9; padding: 0 4px; }
 .modal-close:hover { color: var(--danger); }
 .modal-body { padding: 12px 14px; overflow-y: auto; font-size: 12px; }
+.budget-funds { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--bevel-dark); }
+.budget-funds strong { font-family: 'Courier New', monospace; font-size: 16px; }
+.budget-section-title { margin: 12px 0 6px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #8fb6bd; }
+.budget-table { width: 100%; border-collapse: collapse; }
+.budget-table td { padding: 3px 4px; vertical-align: middle; }
+.tax-label { white-space: nowrap; font-weight: bold; }
+.tax-label.r { color: #5fdd7a; } .tax-label.c { color: #5aa9ff; } .tax-label.i { color: #ffd34d; }
+.tax-slider { width: 100%; } .tax-slider input { width: 100%; vertical-align: middle; }
+.tax-pct { text-align: right; font-family: 'Courier New', monospace; width: 38px; }
+.budget-amt { text-align: right; font-family: 'Courier New', monospace; white-space: nowrap; }
+.budget-amt.pos { color: var(--ok); } .budget-amt.neg { color: #ff9c8f; }
+.budget-total td { border-top: 1px solid var(--bevel-dark); padding-top: 5px; font-weight: bold; }
+.budget-net { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding-top: 8px; border-top: 2px solid var(--bevel-dark); font-size: 12px; }
+.budget-net strong { font-family: 'Courier New', monospace; font-size: 15px; }
+.budget-hint { margin-top: 8px; font-size: 10px; color: #7f9aa0; line-height: 1.4; }
 input[type='range'] { -webkit-appearance: none; appearance: none; height: 6px; background: var(--panel-lo); border-top: 1px solid var(--bevel-dark); border-bottom: 1px solid var(--bevel-light); border-radius: 2px; outline: none; }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 16px; background: linear-gradient(var(--amber), var(--amber-dim)); border: 1px solid #000; border-radius: 2px; cursor: pointer; }
 input[type='range']::-moz-range-thumb { width: 12px; height: 16px; background: linear-gradient(var(--amber), var(--amber-dim)); border: 1px solid #000; border-radius: 2px; cursor: pointer; }

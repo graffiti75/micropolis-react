@@ -1,10 +1,10 @@
 import { useGameStore, useHud } from '../game/context';
-import { MAINTENANCE, PLANT_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
-import { isZone, roadNear, tileAt } from '../game/grid';
+import { MAINTENANCE, PLANT_CAPACITY, PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
+import { adjacentToWater, isZone, roadNear, tileAt } from '../game/grid';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
-  R: 'Residential Zone', C: 'Commercial Zone',
+  pipe: 'Water Pipe', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
   I: 'Industrial Zone', plant: 'Power Plant', park: 'Park',
 };
 const ok = (text: string) => <span style={{ color: 'var(--ok)' }}>{text}</span>;
@@ -27,10 +27,12 @@ export function InspectPanel() {
             <br />Density: {tile.lvl ? '▮'.repeat(tile.lvl) : 'undeveloped'}
             <br />Power: {tile.powered ? ok('connected') : bad('NO POWER')}
             <br />Road access: {roadNear(store.map, point.gx, point.gy) ? ok('yes') : bad('none nearby')}
+            <br />Water: {tile.watered ? ok('supplied') : bad('none nearby')}
             <br />
             {tile.t === 'R'
               ? `Residents: ${tile.lvl * YIELD_PER_LEVEL.R}`
               : `Jobs: ${tile.lvl * YIELD_PER_LEVEL[tile.t as ZoneType]}`}
+            {!tile.watered && tile.lvl >= 2 && (<><br />{bad('Needs water to grow past level 2')}</>)}
           </>
         )}
         {tile.t === 'plant' && (
@@ -40,6 +42,14 @@ export function InspectPanel() {
             <br />Maintenance: §{MAINTENANCE.plant}/mo
           </>
         )}
+        {tile.t === 'pump' && (
+          <>
+            <br />Water source: {adjacentToWater(store.map, point.gx, point.gy) ? ok('touching water') : bad('not on water')}
+            <br />Supplies up to {PUMP_CAPACITY} pipe tiles.
+            <br />Maintenance: §30/mo
+          </>
+        )}
+        {tile.t === 'pipe' && (<><br />Carries water: {tile.watered ? ok('yes') : bad('no supply')}<br />Maintenance: §0.05/mo</>)}
         {tile.t === 'road' && <><br />Maintenance: §0.20/mo</>}
         {tile.t === 'wire' && <><br />Maintenance: §0.05/mo</>}
         {tile.t === 'park' && <><br />Boosts nearby growth.<br />Maintenance: §3/mo</>}

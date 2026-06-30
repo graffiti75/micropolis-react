@@ -75,6 +75,8 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
   if (tile.t === 'road') { poly(ctx, b, PALETTE.roadTop); return; }
   if (tile.t === 'park') { poly(ctx, b, PALETTE.parkTop); return; }
   if (tile.t === 'plant') { poly(ctx, b, '#6a6a70'); return; }
+  if (tile.t === 'pipe') { poly(ctx, b, grass); return; }
+  if (tile.t === 'pump') { poly(ctx, b, PALETTE.concrete); return; }
   if (isZone(tile.t)) {
     if (tile.lvl === 0) {
       const zc = PALETTE.zone[tile.t];
@@ -101,6 +103,25 @@ function drawWirePole(ctx: Ctx, gx: number, gy: number, zoom: number): void {
   ctx.lineWidth = 1.6 / zoom;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 10); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx - 4, cy - 8); ctx.lineTo(cx + 4, cy - 8); ctx.stroke();
+}
+function drawPipe(ctx: Ctx, tile: Tile, gx: number, gy: number): void {
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  const col = tile.watered ? PALETTE.pipe : '#3a4a52';
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 3); ctx.lineTo(cx + 4, cy); ctx.lineTo(cx, cy + 3); ctx.lineTo(cx - 4, cy);
+  ctx.closePath(); ctx.fill();
+}
+function drawPump(ctx: Ctx, tile: Tile, gx: number, gy: number): void {
+  drawPrismAt(ctx, gx, gy, 1, 1, 12, '#6fb7d6', '#3f8aa8', '#5aa6c6');
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5) - 12;
+  ctx.fillStyle = tile.watered ? '#bfe9ff' : '#7a8a92';
+  ctx.beginPath(); ctx.arc(cx, cy - 1, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 2.2, cy - 1); ctx.lineTo(cx + 2.2, cy - 1);
+  ctx.closePath(); ctx.fill();
 }
 function drawParkProps(ctx: Ctx, gx: number, gy: number): void {
   const cx = isoX(gx + 0.5, gy + 0.5);
@@ -140,6 +161,12 @@ function drawZoneBuilding(ctx: Ctx, tile: Tile, gx: number, gy: number, zoom: nu
     ctx.textAlign = 'center';
     ctx.fillText('⚡', cx, cy - 14);
     ctx.textAlign = 'left';
+  } else if (tile.powered && !tile.watered && tile.lvl >= 2 && (frame >> 4) % 2 === 0) {
+    ctx.fillStyle = '#5ad0ff';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('💧', cx, cy - 14);
+    ctx.textAlign = 'left';
   }
 }
 function drawPlant(ctx: Ctx, ox: number, oy: number): void {
@@ -166,6 +193,8 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       drawGround(ctx, tile, gx, gy, frame);
       if (tile.t === 'road') drawRoadMarkings(ctx, gx, gy, cam.z);
       else if (tile.t === 'wire') drawWirePole(ctx, gx, gy, cam.z);
+      else if (tile.t === 'pipe') drawPipe(ctx, tile, gx, gy);
+      else if (tile.t === 'pump') drawPump(ctx, tile, gx, gy);
       else if (tile.t === 'park') drawParkProps(ctx, gx, gy);
       else if (isZone(tile.t)) drawZoneBuilding(ctx, tile, gx, gy, cam.z, frame);
       else if (tile.t === 'plant' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {

@@ -9,6 +9,7 @@ export const TOOL_ORDER: ToolDef[] = [
   { id: 'bulldoze', icon: '🚜', label: 'Bulldoze', cost: '§5' },
   { id: 'road', icon: '🛣️', label: 'Road', cost: '§10' },
   { id: 'wire', icon: '⚡', label: 'Power Line', cost: '§5' },
+  { id: 'pipe', icon: '🟦', label: 'Water Pipe', cost: '§8' },
   { id: 'R', icon: '🏠', label: 'Residential', cost: '§30' },
   { id: 'C', icon: '🏬', label: 'Commercial', cost: '§30' },
   { id: 'I', icon: '🏭', label: 'Industrial', cost: '§30' },
@@ -26,6 +27,11 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
           <span className="cost">{tool.cost}</span>
         </div>
       ))}
+      <div className={`tool ${hud.tool === 'pump' ? 'active' : ''}`} onClick={() => store.setTool('pump')}>
+        <span className="ico">💧</span>
+        Water Pump
+        <span className="cost">§800</span>
+      </div>
       <div className={`tool ${hud.tool === 'plant' ? 'active' : ''}`} onClick={() => store.setTool('plant')}>
         <span className="ico">🏭</span>
         Power Plant

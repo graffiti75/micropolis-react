@@ -1,10 +1,12 @@
-import { COST, SPEED_MS, STARTING_FUNDS, defaultTaxRates } from './constants';
-import { createMap, type GameMap } from './grid';
+import { COST, MAX_TAX, MIN_TAX, SPEED_MS, STARTING_FUNDS, defaultTaxRates } from './constants';
+import { clamp, createMap, type GameMap } from './grid';
 import { NewsService } from './news';
 import { recomputePower } from './power';
-import { computeDemand, simulateMonth, takeCensus } from './simulation';
+import { recomputeWater } from './water';
+import { computeBudget, computeDemand, simulateMonth, takeCensus } from './simulation';
 import { applyTool } from './tools';
-import type { Demand, GridPoint, HudSnapshot, SpeedSetting, TaxRates, ToolId } from './types';
+import { decodeSaveInto, encodeSave, type SaveData } from './save';
+import type { BudgetReport, Demand, GridPoint, HudSnapshot, SpeedSetting, TaxRates, ToolId, ZoneType } from './types';
 
 export class GameStore {
   readonly map: GameMap;
@@ -54,6 +56,7 @@ export class GameStore {
   }
   private recomputeUtilities(): void {
     recomputePower(this.map);
+    recomputeWater(this.map);
   }
   private refreshStats(): void {
     const census = takeCensus(this.map);
@@ -74,6 +77,10 @@ export class GameStore {
 
 
 
+  setTaxRate(zone: ZoneType, rate: number): void {
+    this.taxRates[zone] = clamp(Math.round(rate), MIN_TAX, MAX_TAX);
+    this.notify();
+  }
   inspect(point: GridPoint | null): void { this.inspected = point; this.notify(); }
   showToast(text: string): void { this.toast = { id: ++this.toastId, text }; this.notify(); }
 
@@ -91,8 +98,20 @@ export class GameStore {
     this.funds -= result.cost;
     this.mapVersion++;
     if (this.tool === 'plant') this.news.push('New power plant comes online …');
+    else if (this.tool === 'pump') this.news.push('New water pump starts drawing from the lake … fish unimpressed …');
     this.recomputeUtilities();
     this.notify();
+  }
+
+  getBudgetReport(): BudgetReport {
+    const census = takeCensus(this.map);
+    const report = computeBudget(this.map, census, this.taxRates);
+    report.funds = this.funds;
+    return report;
+  }
+
+  exportSave(name?: string): SaveData {
+    return encodeSave({ map: this.map, funds: this.funds, month: this.month, year: this.year, tax: this.taxRates }, name);
   }
   /** Rebuild this.map in place (preserving the array reference the canvas holds). */
   private rebuildMap(): void {
@@ -101,6 +120,20 @@ export class GameStore {
     for (let y = 0; y < fresh.length; y++) this.map[y] = fresh[y];
   }
 
+  loadSave(data: SaveData): void {
+    this.rebuildMap();
+    const scalars = decodeSaveInto(this.map, data);
+    this.funds = scalars.funds;
+    this.month = scalars.month;
+    this.year = scalars.year;
+    this.taxRates = { ...scalars.tax };
+    this.inspected = null;
+    this.recomputeUtilities();
+    this.refreshStats();
+    this.mapVersion++;
+    this.news.push('City loaded from the archives … welcome back, Mayor …');
+    this.notify();
+  }
   newCity(): void {
     this.rebuildMap();
     this.funds = STARTING_FUNDS;

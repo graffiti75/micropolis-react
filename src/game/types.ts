@@ -2,15 +2,16 @@ export interface Tile {
   t: TileType;
   lvl: number;
   powered: boolean;
+  watered: boolean;
   noise: number;
   origin: { ox: number; oy: number } | null;
 }
 export type TileType =
-  | 'grass' | 'tree' | 'water' | 'road' | 'wire'
+  | 'grass' | 'tree' | 'water' | 'road' | 'wire' | 'pipe' | 'pump'
   | 'park' | 'plant' | 'R' | 'C' | 'I';
 export type ZoneType = 'R' | 'C' | 'I';
 export type ToolId =
-  | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire'
+  | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire' | 'pipe' | 'pump'
   | 'R' | 'C' | 'I' | 'plant' | 'park';
 export type PricedTool = Exclude<ToolId, 'select' | 'pan'>;
 export interface Demand { R: number; C: number; I: number; }
@@ -20,7 +21,7 @@ export interface Camera { x: number; y: number; z: number; }
 export interface GridPoint { gx: number; gy: number; }
 export interface BudgetReport {
   income: { R: number; C: number; I: number; total: number };
-  expense: { roads: number; wires: number; parks: number; plants: number; total: number };
+  expense: { roads: number; wires: number; pipes: number; parks: number; plants: number; pumps: number; total: number };
   net: number;
   funds: number;
   taxRates: TaxRates;

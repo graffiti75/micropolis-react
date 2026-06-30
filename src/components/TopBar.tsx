@@ -14,7 +14,7 @@ function DemandBar({ label, value, cls }: { label: string; value: number; cls: s
 }
 const SPEED_ICONS = ['⏸', '▶', '▶▶', '▶▶▶'];
 const SPEED_TITLES = ['Pause (space)', 'Normal speed', 'Fast', 'Cheetah'];
-export function TopBar({ onZoom }: { onZoom: (factor: number) => void }) {
+export function TopBar({ onZoom, onOpenBudget, onOpenMenu }: { onZoom: (factor: number) => void; onOpenBudget: () => void; onOpenMenu: () => void }) {
   const hud = useHud();
   const store = useGameStore();
   return (
@@ -33,6 +33,8 @@ export function TopBar({ onZoom }: { onZoom: (factor: number) => void }) {
         <DemandBar label="I" value={hud.demand.I} cls="i" />
       </div>
       <div className="spacer" />
+      <button className="btn bevel" title="City budget &amp; taxes" onClick={onOpenBudget}>📊 Budget</button>
+      <button className="btn bevel" title="Save / load city" onClick={onOpenMenu}>💾 City</button>
       <div id="speedbox">
         {SPEED_ICONS.map((icon, i) => (
           <button key={i} className={`btn bevel ${hud.speed === i ? 'active' : ''}`} title={SPEED_TITLES[i]} onClick={() => store.setSpeed(i as SpeedSetting)}>{icon}</button>

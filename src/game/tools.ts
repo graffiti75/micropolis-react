@@ -1,5 +1,5 @@
 import { COST, N } from './constants';
-import { tileAt, type GameMap } from './grid';
+import { adjacentToWater, tileAt, type GameMap } from './grid';
 import type { ToolId } from './types';
 export type PlaceOutcome = { ok: true; cost: number; changedMap: boolean } | { ok: false; reason?: string };
 const NOOP: PlaceOutcome = { ok: true, cost: 0, changedMap: false };
@@ -38,7 +38,13 @@ export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number): P
     return { ok: true, cost: COST.bulldoze, changedMap: true };
   }
   if (tool === 'plant') return placePlant(map, COST.plant, gx, gy);
-  const clearable = tile.t === 'grass' || (tile.t === 'tree' && (tool === 'road' || tool === 'wire'));
+  if (tool === 'pump') {
+    if (tile.t !== 'grass' && tile.t !== 'tree') return NOOP;
+    if (!adjacentToWater(map, gx, gy)) return { ok: false, reason: 'Pump must touch water' };
+    tile.t = 'pump'; tile.lvl = 0; tile.origin = { ox: gx, oy: gy };
+    return { ok: true, cost: COST.pump, changedMap: true };
+  }
+  const clearable = tile.t === 'grass' || (tile.t === 'tree' && (tool === 'road' || tool === 'wire' || tool === 'pipe'));
   if (!clearable) return NOOP;
   tile.t = tool; tile.lvl = 0; tile.origin = null;
   return { ok: true, cost: COST[tool], changedMap: true };

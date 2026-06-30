@@ -3,7 +3,7 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', lvl: 0, powered: false, noise: tileNoise(x, y), origin: null };
+  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null };
 }
 export function createMap(): GameMap {
   const map: GameMap = [];
@@ -41,10 +41,29 @@ export function conductsPower(tile: Tile): boolean {
     default: return false;
   }
 }
+export function conductsWater(tile: Tile): boolean {
+  return tile.t === 'pipe' || tile.t === 'pump';
+}
+export function adjacentToWater(map: GameMap, x: number, y: number): boolean {
+  return (
+    tileAt(map, x + 1, y)?.t === 'water' ||
+    tileAt(map, x - 1, y)?.t === 'water' ||
+    tileAt(map, x, y + 1)?.t === 'water' ||
+    tileAt(map, x, y - 1)?.t === 'water'
+  );
+}
 export function roadNear(map: GameMap, x: number, y: number): boolean {
   for (let dy = -2; dy <= 2; dy++)
     for (let dx = -2; dx <= 2; dx++)
       if (tileAt(map, x + dx, y + dy)?.t === 'road') return true;
+  return false;
+}
+export function wateredNear(map: GameMap, x: number, y: number): boolean {
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const t = tileAt(map, x + dx, y + dy);
+      if (t && (t.t === 'pipe' || t.t === 'pump') && t.watered) return true;
+    }
   return false;
 }
 export function amenityNear(map: GameMap, x: number, y: number): boolean {
