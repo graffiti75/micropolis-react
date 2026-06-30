@@ -1,7 +1,8 @@
 import { GARBAGE_PER_LEVEL, MAINTENANCE, N, NO_WATER_LEVEL_CAP, TAX_DEMAND_FACTOR, TAX_VALUE, DEFAULT_TAX, YIELD_PER_LEVEL } from './constants';
-import { amenityNear, clamp, isZone, roadNear, type GameMap } from './grid';
+import { amenityNear, clamp, isZone, roadNear, tileAt, type GameMap } from './grid';
 import { PLANTS } from './plants';
 import { WASTEWORKS } from './wasteworks';
+import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from './civics';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
 import type { BudgetReport, Demand, TaxRates, ZoneType } from './types';
@@ -29,6 +30,50 @@ export function computeDemand(c: Census, tax: TaxRates): Demand {
   };
 }
 // Nearby pollution from industry, power plants and dirty waste facilities.
+function pollutionNear(map: GameMap, x: number, y: number): number {
+  let p = 0;
+  for (let dy = -4; dy <= 4; dy++)
+    for (let dx = -4; dx <= 4; dx++) {
+      const t = tileAt(map, x + dx, y + dy);
+      if (!t) continue;
+      if (t.t === 'I') p += 0.012 * t.lvl;
+      else if (t.t === 'plant') p += 0.02;
+      else if (t.t === 'waste' && t.wasteId !== 'recycling') p += 0.02;
+    }
+  return Math.min(0.4, p);
+}
+// Stamp service coverage from powered civic buildings, then derive land value for zones.
+export function computeServices(map: GameMap): void {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { map[y][x].services = 0; map[y][x].value = 0; }
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const t = map[y][x];
+      if (t.t !== 'civic' || t.origin?.ox !== x || t.origin?.oy !== y || !t.powered) continue;
+      const def = CIVICS[t.civicId ?? 'police'];
+      const r = def.radius, r2 = r * r;
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r2) continue;
+          const c = tileAt(map, x + dx, y + dy);
+          if (c) c.services |= def.service;
+        }
+    }
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const t = map[y][x];
+      if (!isZone(t.t)) continue;
+      let v = 0.45;
+      if (amenityNear(map, x, y)) v += 0.15;
+      if (roadNear(map, x, y)) v += 0.05;
+      const s = t.services;
+      if (s & S_POLICE) v += 0.10;
+      if (s & S_FIRE) v += 0.07;
+      if (s & S_HEALTH) v += 0.10;
+      if (s & S_EDU) v += 0.13;
+      v -= pollutionNear(map, x, y);
+      t.value = clamp(v, 0, 1);
+    }
+}
 export function processWaste(map: GameMap, extraReduce = 0): WasteReport {
   let raw = 0, incinCap = 0, recyclers = 0;
   const landfills: Array<{ x: number; y: number }> = [];
@@ -66,10 +111,12 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
       const serviced = t.powered && roadNear(map, x, y);
       if (!serviced) { if (t.lvl > 0 && rand() < 0.3) t.lvl--; continue; }
       const d = demand[t.t as ZoneType];
-      let growChance = d * 0.45;
+      const v = t.value;
+      let growChance = d * 0.45 * (0.55 + v * 0.9); // land value drives desirability
       if (amenityNear(map, x, y)) growChance += 0.05;
       if (!wasteOk) growChance *= 0.3;
-      const cap = t.watered ? 4 : NO_WATER_LEVEL_CAP;
+      const valueCap = v >= 0.8 ? 4 : v >= 0.5 ? 3 : 2; // poor land value caps density
+      const cap = Math.min(valueCap, t.watered ? 4 : NO_WATER_LEVEL_CAP);
       if (d > 0 && t.lvl < cap && rand() < growChance) t.lvl++;
       else if (t.lvl > cap && rand() < 0.18) t.lvl--;
       else if (!wasteOk && t.lvl > 1 && rand() < 0.08) t.lvl--;
@@ -77,7 +124,7 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
     }
 }
 export function computeBudget(map: GameMap, census: Census, tax: TaxRates): BudgetReport {
-  let roads = 0, wires = 0, pipes = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0;
+  let roads = 0, wires = 0, pipes = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0, civicMaint = 0;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = map[y][x];
@@ -88,6 +135,7 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates): Budg
       else if (t.t === 'pump') pumps++;
       else if (t.t === 'plant' && t.origin?.ox === x && t.origin?.oy === y) plantMaint += PLANTS[t.plantId ?? 'coal'].maint;
       else if (t.t === 'waste' && t.origin?.ox === x && t.origin?.oy === y) wasteMaint += WASTEWORKS[t.wasteId ?? 'landfill'].maint;
+      else if (t.t === 'civic' && t.origin?.ox === x && t.origin?.oy === y) civicMaint += CIVICS[t.civicId ?? 'police'].maint;
     }
   const income = {
     R: Math.round((census.pop * TAX_VALUE.R * tax.R) / 100),
@@ -104,14 +152,16 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates): Budg
     plants: Math.round(plantMaint),
     pumps: Math.round(pumps * MAINTENANCE.pump),
     waste: Math.round(wasteMaint),
+    civic: Math.round(civicMaint),
     total: 0,
   };
-  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste;
+  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic;
   return { income, expense, net: income.total - expense.total, funds: 0, taxRates: { ...tax } };
 }
 export function simulateMonth(map: GameMap, tax: TaxRates): MonthResult {
   recomputePower(map);
   recomputeWater(map);
+  computeServices(map);
   const census = takeCensus(map);
   const demand = computeDemand(census, tax);
   const waste = processWaste(map);

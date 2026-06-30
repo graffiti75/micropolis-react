@@ -2,6 +2,7 @@ import { useGameStore, useHud } from '../game/context';
 import type { ToolId } from '../game/types';
 import { PLANTS, PLANT_ORDER } from '../game/plants';
 import { WASTEWORKS, WASTE_ORDER } from '../game/wasteworks';
+import { CIVICS, CIVIC_ORDER } from '../game/civics';
 import { Minimap } from './Minimap';
 interface ToolDef { id: ToolId; icon: string; label: string; cost: string; }
 // First ten drive the 1–9 / 0 number-key shortcuts (see GameCanvas).
@@ -68,6 +69,24 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
             <span className="ico">{w.icon}</span>
             {w.name}
             <span className="cost">{locked ? `🔒 ${w.year}` : fmt(w.cost)}</span>
+          </div>
+        );
+      })}
+      <div className="tool-sep">Civic</div>
+      {CIVIC_ORDER.map((id) => {
+        const c = CIVICS[id];
+        const locked = c.year > hud.year;
+        const active = hud.tool === 'civic' && hud.selectedCivic === id;
+        return (
+          <div
+            key={id}
+            className={`tool ${active ? 'active' : ''} ${locked ? 'locked' : ''}`}
+            title={locked ? `Unlocks in ${c.year}` : `${c.blurb} (r${c.radius})`}
+            onClick={() => { if (!locked) store.setCivic(id); }}
+          >
+            <span className="ico">{c.icon}</span>
+            {c.name}
+            <span className="cost">{locked ? `🔒 ${c.year}` : fmt(c.cost)}</span>
           </div>
         );
       })}

@@ -22,7 +22,7 @@ export const MAX_TAX = 20;
 export const defaultTaxRates = (): TaxRates => ({ R: DEFAULT_TAX, C: DEFAULT_TAX, I: DEFAULT_TAX });
 export const COST: Record<PricedTool, number> = {
   bulldoze: 5, road: 10, wire: 5, pipe: 8, pump: 800,
-  R: 30, C: 30, I: 30, plant: 2500, waste: 1500, park: 60,
+  R: 30, C: 30, I: 30, plant: 2500, waste: 1500, civic: 2000, park: 60,
 };
 export const SPEED_MS = [0, 2600, 1300, 550] as const;
 export const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] as const;

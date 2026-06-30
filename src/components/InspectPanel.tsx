@@ -3,12 +3,14 @@ import { PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
 import { adjacentToWater, isZone, roadNear, tileAt } from '../game/grid';
 import { PLANTS } from '../game/plants';
 import { WASTEWORKS } from '../game/wasteworks';
+import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from '../game/civics';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
   pipe: 'Water Pipe', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
-  I: 'Industrial Zone', plant: 'Power Plant', waste: 'Waste Facility', park: 'Park',
+  I: 'Industrial Zone', plant: 'Power Plant', waste: 'Waste Facility', civic: 'Civic Building', park: 'Park',
 };
+const SERVICE_LABELS: Array<[number, string]> = [[S_POLICE, 'Police'], [S_FIRE, 'Fire'], [S_HEALTH, 'Health'], [S_EDU, 'Education']];
 const ok = (text: string) => <span style={{ color: 'var(--ok)' }}>{text}</span>;
 const bad = (text: string) => <span style={{ color: 'var(--danger)' }}>{text}</span>;
 export function InspectPanel() {
@@ -30,6 +32,8 @@ export function InspectPanel() {
             <br />Power: {tile.powered ? ok('connected') : bad('NO POWER')}
             <br />Road access: {roadNear(store.map, point.gx, point.gy) ? ok('yes') : bad('none nearby')}
             <br />Water: {tile.watered ? ok('supplied') : bad('none nearby')}
+            <br />Land value: {Math.round(tile.value * 100)}%
+            <br />Services: {tile.services ? SERVICE_LABELS.filter(([b]) => tile.services & b).map(([, l]) => l).join(', ') : bad('none')}
             <br />
             {tile.t === 'R'
               ? `Residents: ${tile.lvl * YIELD_PER_LEVEL.R}`
@@ -51,6 +55,17 @@ export function InspectPanel() {
               <br />Type: {def.name}
               {def.id === 'recycling' ? (<><br />Cuts garbage {Math.round(def.reduce * 100)}%</>) : (<><br />Handles {def.capacity} tons/mo</>)}
               {def.id === 'landfill' && (<><br />{tile.lvl >= 100 ? bad('FULL — replace it') : `Filled: ${Math.round(tile.lvl)}%`}</>)}
+              <br />Maintenance: §{def.maint}/mo
+            </>
+          );
+        })()}
+        {tile.t === 'civic' && (() => {
+          const def = CIVICS[tile.civicId ?? 'police'];
+          return (
+            <>
+              <br />Type: {def.name}
+              <br />Coverage radius: {def.radius}
+              <br />Status: {tile.powered ? ok('powered') : bad('NO POWER — no coverage')}
               <br />Maintenance: §{def.maint}/mo
             </>
           );

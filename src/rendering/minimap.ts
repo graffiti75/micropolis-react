@@ -14,6 +14,7 @@ function tileColor(map: GameMap, gx: number, gy: number): RGB {
     case 'park': return [95, 174, 87];
     case 'plant': return [200, 60, 50];
     case 'waste': return [120, 100, 60];
+    case 'civic': return [90, 120, 200];
     case 'R': return t.lvl ? [70, 200, 110] : [40, 110, 65];
     case 'C': return t.lvl ? [100, 160, 255] : [55, 90, 140];
     case 'I': return t.lvl ? [255, 210, 90] : [140, 115, 55];

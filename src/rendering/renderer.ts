@@ -3,9 +3,11 @@ import { N, ORIGIN_Y, PALETTE } from '../game/constants';
 import { isZone, type GameMap } from '../game/grid';
 import { PLANTS } from '../game/plants';
 import { WASTEWORKS } from '../game/wasteworks';
+import { CIVICS } from '../game/civics';
 import type { Camera, GridPoint, Tile, ToolId, ZoneType } from '../game/types';
 import type { PlantDef } from '../game/plants';
 import type { WasteDef } from '../game/wasteworks';
+import type { CivicDef } from '../game/civics';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -80,6 +82,7 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
   if (tile.t === 'park') { poly(ctx, b, PALETTE.parkTop); return; }
   if (tile.t === 'plant') { poly(ctx, b, '#6a6a70'); return; }
   if (tile.t === 'waste') { poly(ctx, b, '#5a5247'); return; }
+  if (tile.t === 'civic') { poly(ctx, b, PALETTE.concrete); return; }
   if (tile.t === 'pipe') { poly(ctx, b, grass); return; }
   if (tile.t === 'pump') { poly(ctx, b, PALETTE.concrete); return; }
   if (isZone(tile.t)) {
@@ -252,6 +255,20 @@ function drawWaste(ctx: Ctx, def: WasteDef, tile: Tile, ox: number, oy: number):
   }
   ctx.textAlign = 'left';
 }
+function drawCivic(ctx: Ctx, def: CivicDef, tile: Tile, ox: number, oy: number): void {
+  drawPrismAt(ctx, ox, oy, 2, 2, 17, def.color, shade(def.color, 1.25), shade(def.color, 0.62));
+  const cx = isoX(ox + 1, oy + 1);
+  const cy = isoY(ox + 1, oy + 1) - 17;
+  ctx.textAlign = 'center';
+  ctx.font = '12px monospace';
+  ctx.fillText(def.icon, cx, cy + 4);
+  if (!tile.powered && (Math.floor(Date.now() / 250)) % 2 === 0) {
+    ctx.fillStyle = '#ffd400';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText('⚡', cx, cy - 6);
+  }
+  ctx.textAlign = 'left';
+}
 
 export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; }
 export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput): void {
@@ -276,11 +293,14 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       else if (tile.t === 'waste' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
         drawWaste(ctx, WASTEWORKS[tile.wasteId ?? 'landfill'], tile, tile.origin.ox, tile.origin.oy);
       }
+      else if (tile.t === 'civic' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
+        drawCivic(ctx, CIVICS[tile.civicId ?? 'police'], tile, tile.origin.ox, tile.origin.oy);
+      }
     }
   }
   if (hover.gx >= 0 && hover.gy >= 0 && hover.gx < N && hover.gy < N && tool !== 'pan') {
     poly(ctx, tileBase(hover.gx, hover.gy), null, '#ffffff', 1 / cam.z);
-    if (tool === 'plant' || tool === 'waste') {
+    if (tool === 'plant' || tool === 'waste' || tool === 'civic') {
       const footprint: Pt[] = [
         tileBase(hover.gx, hover.gy)[0],
         tileBase(hover.gx + 1, hover.gy)[1],

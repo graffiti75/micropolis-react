@@ -3,7 +3,7 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null };
+  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0 };
 }
 export function createMap(): GameMap {
   const map: GameMap = [];
@@ -36,7 +36,7 @@ export function isZone(t: TileType): t is 'R' | 'C' | 'I' {
 }
 export function conductsPower(tile: Tile): boolean {
   switch (tile.t) {
-    case 'road': case 'wire': case 'park': case 'plant':
+    case 'road': case 'wire': case 'park': case 'plant': case 'civic':
     case 'R': case 'C': case 'I': return true;
     default: return false;
   }

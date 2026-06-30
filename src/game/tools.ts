@@ -2,12 +2,13 @@ import { COST, N } from './constants';
 import { adjacentToWater, tileAt, type GameMap } from './grid';
 import { PLANTS } from './plants';
 import { WASTEWORKS } from './wasteworks';
-import type { PlantId, ToolId, WasteId } from './types';
+import { CIVICS } from './civics';
+import type { CivicId, PlantId, ToolId, WasteId } from './types';
 export type PlaceOutcome = { ok: true; cost: number; changedMap: boolean } | { ok: false; reason?: string };
 const NOOP: PlaceOutcome = { ok: true, cost: 0, changedMap: false };
 
 // All 2x2 facilities share placement/footprint logic.
-function placeFacility(map: GameMap, kind: 'plant' | 'waste', id: string, cost: number, gx: number, gy: number): PlaceOutcome {
+function placeFacility(map: GameMap, kind: 'plant' | 'waste' | 'civic', id: string, cost: number, gx: number, gy: number): PlaceOutcome {
   if (gx >= N - 1 || gy >= N - 1) return { ok: false, reason: 'No room here' };
   for (let dy = 0; dy < 2; dy++)
     for (let dx = 0; dx < 2; dx++) {
@@ -20,25 +21,26 @@ function placeFacility(map: GameMap, kind: 'plant' | 'waste', id: string, cost: 
       t.t = kind; t.lvl = 0; t.origin = { ox: gx, oy: gy };
       t.plantId = kind === 'plant' ? (id as PlantId) : null;
       t.wasteId = kind === 'waste' ? (id as WasteId) : null;
+      t.civicId = kind === 'civic' ? (id as CivicId) : null;
     }
   return { ok: true, cost, changedMap: true };
 }
 
-export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId): PlaceOutcome {
+export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId | CivicId): PlaceOutcome {
   const tile = tileAt(map, gx, gy);
   if (!tile) return NOOP;
   if (tool === 'select' || tool === 'pan') return NOOP;
   if (tool === 'bulldoze') {
     if (tile.t === 'grass' || tile.t === 'water') return NOOP;
-    if ((tile.t === 'plant' || tile.t === 'waste') && tile.origin) {
+    if ((tile.t === 'plant' || tile.t === 'waste' || tile.t === 'civic') && tile.origin) {
       const { ox, oy } = tile.origin;
       const kind = tile.t;
       for (let dy = 0; dy < 2; dy++)
         for (let dx = 0; dx < 2; dx++) {
           const t = tileAt(map, ox + dx, oy + dy);
-          if (t?.t === kind) { t.t = 'grass'; t.origin = null; t.lvl = 0; t.plantId = null; t.wasteId = null; }
+          if (t?.t === kind) { t.t = 'grass'; t.origin = null; t.lvl = 0; t.plantId = null; t.wasteId = null; t.civicId = null; }
         }
-    } else { tile.t = 'grass'; tile.lvl = 0; tile.origin = null; tile.plantId = null; tile.wasteId = null; }
+    } else { tile.t = 'grass'; tile.lvl = 0; tile.origin = null; tile.plantId = null; tile.wasteId = null; tile.civicId = null; }
     return { ok: true, cost: COST.bulldoze, changedMap: true };
   }
   if (tool === 'plant') {
@@ -48,6 +50,10 @@ export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, bu
   if (tool === 'waste') {
     const def = WASTEWORKS[(buildId as WasteId) ?? 'landfill'];
     return placeFacility(map, 'waste', def.id, def.cost, gx, gy);
+  }
+  if (tool === 'civic') {
+    const def = CIVICS[(buildId as CivicId) ?? 'police'];
+    return placeFacility(map, 'civic', def.id, def.cost, gx, gy);
   }
   if (tool === 'pump') {
     if (tile.t !== 'grass' && tile.t !== 'tree') return NOOP;
