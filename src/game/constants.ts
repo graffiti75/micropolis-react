@@ -1,0 +1,33 @@
+import type { PricedTool, TaxRates, ZoneType } from './types';
+/** Map is N × N tiles. */
+export const N = 48;
+export const TW = 32;
+export const TH = 16;
+export const TW2 = TW / 2;
+export const TH2 = TH / 2;
+export const ORIGIN_Y = 80;
+export const PLANT_CAPACITY = 160;
+export const STARTING_FUNDS = 20_000;
+export const DEFAULT_TAX = 9;
+export const defaultTaxRates = (): TaxRates => ({ R: DEFAULT_TAX, C: DEFAULT_TAX, I: DEFAULT_TAX });
+export const COST: Record<PricedTool, number> = {
+  bulldoze: 5, road: 10, wire: 5,
+  R: 30, C: 30, I: 30, plant: 2500, park: 60,
+};
+export const SPEED_MS = [0, 2600, 1300, 550] as const;
+export const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] as const;
+export const YIELD_PER_LEVEL: Record<ZoneType, number> = { R: 16, C: 8, I: 12 };
+export const TAX_VALUE: Record<ZoneType, number> = { R: 9, C: 7, I: 6 };
+export const TAX_DEMAND_FACTOR = 0.025;
+export const MAINTENANCE = { road: 0.2, wire: 0.05, park: 3, plant: 75 } as const;
+export const PALETTE = {
+  grass: ['#4d8c45', '#478340', '#549250'],
+  water: '#2e6fa3', waterHi: '#4a93c9',
+  roadTop: '#4a4a52', roadLine: '#8a8a92',
+  wire: '#7a6a4a',
+  parkTop: '#5fae57', concrete: '#777b80',
+  zone: { R: '#3f9e5a', C: '#4a86d8', I: '#c8a23a' } as Record<ZoneType, string>,
+  wallLight: { R: '#cfd8c8', C: '#aebfd8', I: '#cbb98e' } as Record<ZoneType, string>,
+  wallDark: { R: '#9aa894', C: '#7c8ea8', I: '#9a8a62' } as Record<ZoneType, string>,
+  roof: { R: '#b05038', C: '#5870a8', I: '#888070' } as Record<ZoneType, string>,
+} as const;

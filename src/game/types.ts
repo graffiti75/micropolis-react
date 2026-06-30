@@ -1,0 +1,34 @@
+export interface Tile {
+  t: TileType;
+  lvl: number;
+  powered: boolean;
+  noise: number;
+  origin: { ox: number; oy: number } | null;
+}
+export type TileType =
+  | 'grass' | 'tree' | 'water' | 'road' | 'wire'
+  | 'park' | 'plant' | 'R' | 'C' | 'I';
+export type ZoneType = 'R' | 'C' | 'I';
+export type ToolId =
+  | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire'
+  | 'R' | 'C' | 'I' | 'plant' | 'park';
+export type PricedTool = Exclude<ToolId, 'select' | 'pan'>;
+export interface Demand { R: number; C: number; I: number; }
+export interface TaxRates { R: number; C: number; I: number; }
+export type SpeedSetting = 0 | 1 | 2 | 3;
+export interface Camera { x: number; y: number; z: number; }
+export interface GridPoint { gx: number; gy: number; }
+export interface BudgetReport {
+  income: { R: number; C: number; I: number; total: number };
+  expense: { roads: number; wires: number; parks: number; plants: number; total: number };
+  net: number;
+  funds: number;
+  taxRates: TaxRates;
+}
+export interface HudSnapshot {
+  funds: number; pop: number; jobs: number; month: number; year: number;
+  demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId;
+ 
+  monthlyNet: number; inspected: GridPoint | null; mapVersion: number;
+  toast: { id: number; text: string } | null;
+}

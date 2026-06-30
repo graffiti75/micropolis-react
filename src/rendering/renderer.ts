@@ -1,0 +1,188 @@
+import { isoX, isoY } from '../game/camera';
+import { N, ORIGIN_Y, PALETTE } from '../game/constants';
+import { isZone, type GameMap } from '../game/grid';
+import type { Camera, GridPoint, Tile, ToolId, ZoneType } from '../game/types';
+
+type Ctx = CanvasRenderingContext2D;
+type Pt = [number, number];
+
+function tileBase(gx: number, gy: number): [Pt, Pt, Pt, Pt] {
+  return [
+    [isoX(gx, gy), isoY(gx, gy)],
+    [isoX(gx + 1, gy), isoY(gx + 1, gy)],
+    [isoX(gx + 1, gy + 1), isoY(gx + 1, gy + 1)],
+    [isoX(gx, gy + 1), isoY(gx, gy + 1)],
+  ];
+}
+function poly(ctx: Ctx, pts: Pt[], fill: string | null, stroke?: string, lineWidth = 1): void {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+}
+function shade(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+function drawPrism(ctx: Ctx, gx: number, gy: number, h: number, top: string, left: string, right: string, inset: number, zoom: number): void {
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  const b = tileBase(gx, gy).map(([x, y]): Pt => [x + (cx - x) * inset, y + (cy - y) * inset]);
+  const t = b.map(([x, y]): Pt => [x, y - h]);
+  poly(ctx, [b[3], b[2], t[2], t[3]], left);
+  poly(ctx, [b[1], b[2], t[2], t[1]], right);
+  poly(ctx, t, top, 'rgba(0,0,0,.25)', 1 / zoom);
+}
+function drawPrismAt(ctx: Ctx, ox: number, oy: number, w: number, d: number, h: number, top: string, light: string, dark: string): void {
+  const b: Pt[] = [
+    [isoX(ox, oy), isoY(ox, oy)],
+    [isoX(ox + w, oy), isoY(ox + w, oy)],
+    [isoX(ox + w, oy + d), isoY(ox + w, oy + d)],
+    [isoX(ox, oy + d), isoY(ox, oy + d)],
+  ];
+  const t = b.map(([x, y]): Pt => [x, y - h]);
+  poly(ctx, [b[3], b[2], t[2], t[3]], dark);
+  poly(ctx, [b[1], b[2], t[2], t[1]], light);
+  poly(ctx, t, top, 'rgba(0,0,0,.3)');
+}
+
+function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number): void {
+  const b = tileBase(gx, gy);
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  if (tile.t === 'water') {
+    const hi = Math.sin(frame / 40 + (gx + gy)) > 0.6;
+    poly(ctx, b, hi ? PALETTE.waterHi : PALETTE.water);
+    return;
+  }
+  const grass = PALETTE.grass[tile.noise % 3];
+  if (tile.t === 'grass' || tile.t === 'tree') {
+    poly(ctx, b, grass);
+    if (tile.t === 'tree') {
+      ctx.fillStyle = '#5a3d22';
+      ctx.fillRect(cx - 1, cy - 7, 2, 6);
+      ctx.fillStyle = tile.noise % 2 ? '#2e6b33' : '#357a3a';
+      ctx.beginPath(); ctx.arc(cx, cy - 10, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.12)';
+      ctx.beginPath(); ctx.arc(cx - 1.5, cy - 11.5, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    return;
+  }
+  if (tile.t === 'wire') { poly(ctx, b, grass); return; }
+  if (tile.t === 'road') { poly(ctx, b, PALETTE.roadTop); return; }
+  if (tile.t === 'park') { poly(ctx, b, PALETTE.parkTop); return; }
+  if (tile.t === 'plant') { poly(ctx, b, '#6a6a70'); return; }
+  if (isZone(tile.t)) {
+    if (tile.lvl === 0) {
+      const zc = PALETTE.zone[tile.t];
+      poly(ctx, b, shade(zc, 0.55), zc);
+    } else {
+      poly(ctx, b, PALETTE.concrete);
+    }
+  }
+}
+
+function drawRoadMarkings(ctx: Ctx, gx: number, gy: number, zoom: number): void {
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  ctx.strokeStyle = '#e2c24a';
+  ctx.lineWidth = 1 / zoom;
+  ctx.setLineDash([2 / zoom, 2.5 / zoom]);
+  ctx.beginPath(); ctx.moveTo(cx - 5, cy); ctx.lineTo(cx + 5, cy); ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawWirePole(ctx: Ctx, gx: number, gy: number, zoom: number): void {
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  ctx.strokeStyle = PALETTE.wire;
+  ctx.lineWidth = 1.6 / zoom;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 10); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 4, cy - 8); ctx.lineTo(cx + 4, cy - 8); ctx.stroke();
+}
+function drawParkProps(ctx: Ctx, gx: number, gy: number): void {
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  ctx.fillStyle = '#2e6b33';
+  ctx.beginPath(); ctx.arc(cx - 4, cy - 4, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 4, cy - 2, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d9cfa0';
+  ctx.fillRect(cx - 3, cy + 1, 6, 1.5);
+}
+function drawZoneBuilding(ctx: Ctx, tile: Tile, gx: number, gy: number, zoom: number, frame: number): void {
+  const zone = tile.t as ZoneType;
+  const cx = isoX(gx + 0.5, gy + 0.5);
+  const cy = isoY(gx + 0.5, gy + 0.5);
+  if (tile.lvl === 0) {
+    ctx.fillStyle = PALETTE.zone[zone];
+    ctx.font = 'bold 7px Verdana';
+    ctx.textAlign = 'center';
+    ctx.fillText(zone, cx, cy + 2);
+    ctx.textAlign = 'left';
+  } else {
+    const h = 5 + tile.lvl * 6 + (tile.noise % 5);
+    drawPrism(ctx, gx, gy, h, PALETTE.roof[zone], PALETTE.wallDark[zone], PALETTE.wallLight[zone], 0.18, zoom);
+    ctx.fillStyle = tile.powered ? 'rgba(255,235,150,.85)' : 'rgba(40,40,50,.8)';
+    for (let r = 0; r < tile.lvl; r++) {
+      ctx.fillRect(cx - 5, cy - 5 - r * 6, 2, 2.5);
+      ctx.fillRect(cx + 3, cy - 5 - r * 6, 2, 2.5);
+    }
+    if (zone === 'I' && tile.lvl >= 2) {
+      ctx.fillStyle = '#666';
+      ctx.fillRect(cx + 4, cy - h - 9, 2.5, 9);
+    }
+  }
+  if (!tile.powered && (frame >> 4) % 2 === 0) {
+    ctx.fillStyle = '#ffd400';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡', cx, cy - 14);
+    ctx.textAlign = 'left';
+  }
+}
+function drawPlant(ctx: Ctx, ox: number, oy: number): void {
+  const color = '#6a6a70';
+  drawPrismAt(ctx, ox, oy, 2, 2, 22, color, shade(color, 1.28), shade(color, 0.62));
+  const cx = isoX(ox + 1, oy + 1);
+  const cy = isoY(ox + 1, oy + 1) - 22;
+  ctx.textAlign = 'center';
+  ctx.font = '13px monospace';
+  ctx.fillText('🏭', cx, cy + 4);
+  ctx.textAlign = 'left';
+}
+
+export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; }
+export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput): void {
+  const { map, cam, hover, tool, frame } = input;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(cam.z, 0, 0, cam.z, canvas.width / 2 + cam.x, ORIGIN_Y + cam.y);
+  for (let sum = 0; sum <= 2 * (N - 1); sum++) {
+    for (let gx = Math.max(0, sum - (N - 1)); gx <= Math.min(N - 1, sum); gx++) {
+      const gy = sum - gx;
+      const tile = map[gy][gx];
+      drawGround(ctx, tile, gx, gy, frame);
+      if (tile.t === 'road') drawRoadMarkings(ctx, gx, gy, cam.z);
+      else if (tile.t === 'wire') drawWirePole(ctx, gx, gy, cam.z);
+      else if (tile.t === 'park') drawParkProps(ctx, gx, gy);
+      else if (isZone(tile.t)) drawZoneBuilding(ctx, tile, gx, gy, cam.z, frame);
+      else if (tile.t === 'plant' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
+        drawPlant(ctx, tile.origin.ox, tile.origin.oy);
+      }
+    }
+  }
+  if (hover.gx >= 0 && hover.gy >= 0 && hover.gx < N && hover.gy < N && tool !== 'pan') {
+    poly(ctx, tileBase(hover.gx, hover.gy), null, '#ffffff', 1 / cam.z);
+    if (tool === 'plant') {
+      const footprint: Pt[] = [
+        tileBase(hover.gx, hover.gy)[0],
+        tileBase(hover.gx + 1, hover.gy)[1],
+        tileBase(hover.gx + 1, hover.gy + 1)[2],
+        tileBase(hover.gx, hover.gy + 1)[3],
+      ];
+      poly(ctx, footprint, null, '#ffc933', 1 / cam.z);
+    }
+  }
+}
