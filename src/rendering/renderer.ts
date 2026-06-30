@@ -87,13 +87,40 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
   }
 }
 
-function drawRoadMarkings(ctx: Ctx, gx: number, gy: number, zoom: number): void {
+function drawRoadMarkings(ctx: Ctx, map: GameMap, gx: number, gy: number, zoom: number): void {
+  const b = tileBase(gx, gy);
   const cx = isoX(gx + 0.5, gy + 0.5);
   const cy = isoY(gx + 0.5, gy + 0.5);
+  const isRoad = (dx: number, dy: number) => map[gy + dy]?.[gx + dx]?.t === 'road';
+  // each tile edge is shared with one orthogonal neighbor
+  const edges: Array<{ dx: number; dy: number; a: Pt; c: Pt }> = [
+    { dx: 0, dy: -1, a: b[0], c: b[1] },
+    { dx: 1, dy: 0, a: b[1], c: b[2] },
+    { dx: 0, dy: 1, a: b[2], c: b[3] },
+    { dx: -1, dy: 0, a: b[3], c: b[0] },
+  ];
+  // curb on every edge that does NOT meet another road → roads merge seamlessly
+  ctx.strokeStyle = '#9c9ca6';
+  ctx.lineWidth = 1.3 / zoom;
+  for (const e of edges) {
+    if (!isRoad(e.dx, e.dy)) {
+      ctx.beginPath(); ctx.moveTo(e.a[0], e.a[1]); ctx.lineTo(e.c[0], e.c[1]); ctx.stroke();
+    }
+  }
+  // dashed yellow lane line running toward each connected road
+  const conns = edges.filter((e) => isRoad(e.dx, e.dy));
   ctx.strokeStyle = '#e2c24a';
   ctx.lineWidth = 1 / zoom;
   ctx.setLineDash([2 / zoom, 2.5 / zoom]);
-  ctx.beginPath(); ctx.moveTo(cx - 5, cy); ctx.lineTo(cx + 5, cy); ctx.stroke();
+  if (conns.length === 0) {
+    ctx.beginPath(); ctx.moveTo(cx - 3, cy); ctx.lineTo(cx + 3, cy); ctx.stroke();
+  } else {
+    for (const e of conns) {
+      const ex = isoX(gx + 0.5 + e.dx * 0.5, gy + 0.5 + e.dy * 0.5);
+      const ey = isoY(gx + 0.5 + e.dx * 0.5, gy + 0.5 + e.dy * 0.5);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+    }
+  }
   ctx.setLineDash([]);
 }
 function drawWirePole(ctx: Ctx, gx: number, gy: number, zoom: number): void {
@@ -104,14 +131,38 @@ function drawWirePole(ctx: Ctx, gx: number, gy: number, zoom: number): void {
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 10); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx - 4, cy - 8); ctx.lineTo(cx + 4, cy - 8); ctx.stroke();
 }
-function drawPipe(ctx: Ctx, tile: Tile, gx: number, gy: number): void {
+function drawPipe(ctx: Ctx, tile: Tile, map: GameMap, gx: number, gy: number, zoom: number): void {
   const cx = isoX(gx + 0.5, gy + 0.5);
   const cy = isoY(gx + 0.5, gy + 0.5);
   const col = tile.watered ? PALETTE.pipe : '#3a4a52';
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 3); ctx.lineTo(cx + 4, cy); ctx.lineTo(cx, cy + 3); ctx.lineTo(cx - 4, cy);
-  ctx.closePath(); ctx.fill();
+  const isPipe = (dx: number, dy: number) => {
+    const t = map[gy + dy]?.[gx + dx]?.t;
+    return t === 'pipe' || t === 'pump';
+  };
+  const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+  const conns = DIRS.filter(([dx, dy]) => isPipe(dx, dy));
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.4 / zoom;
+  ctx.lineCap = 'round';
+  if (conns.length === 0) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 3); ctx.lineTo(cx + 4, cy); ctx.lineTo(cx, cy + 3); ctx.lineTo(cx - 4, cy);
+    ctx.closePath(); ctx.fill();
+  } else {
+    for (const [dx, dy] of conns) {
+      const ex = isoX(gx + 0.5 + dx * 0.5, gy + 0.5 + dy * 0.5);
+      const ey = isoY(gx + 0.5 + dx * 0.5, gy + 0.5 + dy * 0.5);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+    }
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(cx, cy, 2.1, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.lineCap = 'butt';
+  if (tile.watered) {
+    ctx.fillStyle = 'rgba(190,233,255,.55)';
+    ctx.beginPath(); ctx.arc(cx - 0.6, cy - 0.8, 0.9, 0, Math.PI * 2); ctx.fill();
+  }
 }
 function drawPump(ctx: Ctx, tile: Tile, gx: number, gy: number): void {
   drawPrismAt(ctx, gx, gy, 1, 1, 12, '#6fb7d6', '#3f8aa8', '#5aa6c6');
@@ -191,9 +242,9 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       const gy = sum - gx;
       const tile = map[gy][gx];
       drawGround(ctx, tile, gx, gy, frame);
-      if (tile.t === 'road') drawRoadMarkings(ctx, gx, gy, cam.z);
+      if (tile.t === 'road') drawRoadMarkings(ctx, map, gx, gy, cam.z);
       else if (tile.t === 'wire') drawWirePole(ctx, gx, gy, cam.z);
-      else if (tile.t === 'pipe') drawPipe(ctx, tile, gx, gy);
+      else if (tile.t === 'pipe') drawPipe(ctx, tile, map, gx, gy, cam.z);
       else if (tile.t === 'pump') drawPump(ctx, tile, gx, gy);
       else if (tile.t === 'park') drawParkProps(ctx, gx, gy);
       else if (isZone(tile.t)) drawZoneBuilding(ctx, tile, gx, gy, cam.z, frame);
