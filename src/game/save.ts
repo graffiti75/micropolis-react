@@ -1,21 +1,22 @@
 import { N } from './constants';
 import { tileNoise } from './rng';
 import type { GameMap } from './grid';
-import type { TaxRates, TileType, PlantId, WasteId, CivicId } from './types';
+import type { TaxRates, TileType, PlantId, WasteId, CivicId, OrdinanceId } from './types';
+import { ORDINANCE_ORDER, defaultOrdinances, type OrdinanceState } from './ordinances';
 export const SAVE_VERSION = 3;
 const STORAGE_PREFIX = 'microopolis:save:';
 const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump','waste','civic'];
 const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
   v: number; name?: string; ts?: number; size?: number;
-  funds: number; month: number; year: number; tax: TaxRates;
+  funds: number; month: number; year: number; tax: TaxRates; ordinances?: OrdinanceId[];
   cells: number[]; levels: number[]; origins: Array<[number, number, number, string?]>;
 }
 /** Map dimension a save was made at (older saves infer it from cell count). */
 export function saveSize(save: SaveData): number {
   return save.size ?? Math.round(Math.sqrt(save.cells.length));
 }
-export interface SaveInput { map: GameMap; funds: number; month: number; year: number; tax: TaxRates; }
+export interface SaveInput { map: GameMap; funds: number; month: number; year: number; tax: TaxRates; ordinances: OrdinanceState; }
 export function encodeSave(input: SaveInput, name?: string): SaveData {
   const cells: number[] = new Array(N * N);
   const levels: number[] = new Array(N * N);
@@ -33,7 +34,7 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
         else origins.push([i, t.origin.ox, t.origin.oy]);
       }
     }
-  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, cells, levels, origins };
+  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, ordinances: ORDINANCE_ORDER.filter((id) => input.ordinances[id]), cells, levels, origins };
 }
 export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'map'> {
   if (!save || save.cells?.length !== N * N) throw new Error('Save file is corrupt or from a different map size.');
@@ -57,7 +58,9 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
       }
     }
   }
-  return { funds: save.funds ?? 0, month: save.month ?? 0, year: save.year ?? 2000, tax: save.tax ?? { R: 9, C: 9, I: 9 } };
+  const ordinances = defaultOrdinances();
+  for (const id of save.ordinances ?? []) if (id in ordinances) ordinances[id] = true;
+  return { funds: save.funds ?? 0, month: save.month ?? 0, year: save.year ?? 2000, tax: save.tax ?? { R: 9, C: 9, I: 9 }, ordinances };
 }
 export interface SaveSlot { key: string; name: string; ts: number; year: number; funds: number; }
 export function listSaves(): SaveSlot[] {

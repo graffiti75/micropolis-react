@@ -2,7 +2,7 @@ import { N } from './constants';
 import { conductsPower, type GameMap } from './grid';
 import { PLANTS } from './plants';
 
-export function recomputePower(map: GameMap): void {
+export function recomputePower(map: GameMap, capacityMult = 1): void {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) map[y][x].powered = false;
   const visited = new Set<number>();
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -29,7 +29,7 @@ export function recomputePower(map: GameMap): void {
           if (conductsPower(map[ny][nx])) { local.add(key); visited.add(key); queue.push([nx, ny]); }
         }
       }
-      if (network.length <= capacity)
+      if (network.length <= capacity * capacityMult)
         for (const [cx, cy] of network) map[cy][cx].powered = true;
     }
   }

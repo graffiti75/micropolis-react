@@ -3,6 +3,7 @@ import { amenityNear, clamp, isZone, roadNear, tileAt, type GameMap } from './gr
 import { PLANTS } from './plants';
 import { WASTEWORKS } from './wasteworks';
 import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from './civics';
+import { ZERO_EFFECTS, type OrdEffects } from './ordinances';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
 import type { BudgetReport, Demand, TaxRates, ZoneType } from './types';
@@ -21,12 +22,12 @@ export function takeCensus(map: GameMap): Census {
     }
   return { pop, cJobs, iJobs, jobs: cJobs + iJobs, plants };
 }
-export function computeDemand(c: Census, tax: TaxRates): Demand {
+export function computeDemand(c: Census, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS): Demand {
   const taxPenalty = (rate: number) => (rate - DEFAULT_TAX) * TAX_DEMAND_FACTOR;
   return {
-    R: clamp((c.jobs * 1.1 + 24 - c.pop) / 60 - taxPenalty(tax.R), -1, 1),
-    C: clamp((c.pop * 0.3 - c.cJobs) / 40 - taxPenalty(tax.C), -1, 1),
-    I: clamp((c.pop * 0.5 - c.iJobs) / 50 - taxPenalty(tax.I), -1, 1),
+    R: clamp((c.jobs * 1.1 + 24 - c.pop) / 60 - taxPenalty(tax.R) + eff.demandR, -1, 1),
+    C: clamp((c.pop * 0.3 - c.cJobs) / 40 - taxPenalty(tax.C) + eff.demandC, -1, 1),
+    I: clamp((c.pop * 0.5 - c.iJobs) / 50 - taxPenalty(tax.I) + eff.demandI, -1, 1),
   };
 }
 // Nearby pollution from industry, power plants and dirty waste facilities.
@@ -43,7 +44,7 @@ function pollutionNear(map: GameMap, x: number, y: number): number {
   return Math.min(0.4, p);
 }
 // Stamp service coverage from powered civic buildings, then derive land value for zones.
-export function computeServices(map: GameMap): void {
+export function computeServices(map: GameMap, valueDelta = 0, pollutionMult = 1): void {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { map[y][x].services = 0; map[y][x].value = 0; }
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -70,7 +71,8 @@ export function computeServices(map: GameMap): void {
       if (s & S_FIRE) v += 0.07;
       if (s & S_HEALTH) v += 0.10;
       if (s & S_EDU) v += 0.13;
-      v -= pollutionNear(map, x, y);
+      v -= pollutionNear(map, x, y) * pollutionMult;
+      v += valueDelta;
       t.value = clamp(v, 0, 1);
     }
 }
@@ -123,7 +125,7 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
       else if (d < -0.45 && t.lvl > 0 && rand() < -d * 0.25) t.lvl--;
     }
 }
-export function computeBudget(map: GameMap, census: Census, tax: TaxRates): BudgetReport {
+export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordinanceCost = 0): BudgetReport {
   let roads = 0, wires = 0, pipes = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0, civicMaint = 0;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -153,19 +155,20 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates): Budg
     pumps: Math.round(pumps * MAINTENANCE.pump),
     waste: Math.round(wasteMaint),
     civic: Math.round(civicMaint),
+    ordinances: Math.round(ordinanceCost),
     total: 0,
   };
-  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic;
+  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic + expense.ordinances;
   return { income, expense, net: income.total - expense.total, funds: 0, taxRates: { ...tax } };
 }
-export function simulateMonth(map: GameMap, tax: TaxRates): MonthResult {
-  recomputePower(map);
-  recomputeWater(map);
-  computeServices(map);
+export function simulateMonth(map: GameMap, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS, ordinanceCost = 0): MonthResult {
+  recomputePower(map, 1 + eff.powerBoost);
+  recomputeWater(map, 1 + eff.waterBoost);
+  computeServices(map, eff.valueDelta, 1 - eff.pollutionRelief);
   const census = takeCensus(map);
-  const demand = computeDemand(census, tax);
-  const waste = processWaste(map);
+  const demand = computeDemand(census, tax, eff);
+  const waste = processWaste(map, eff.garbageReduce);
   developZones(map, demand, Math.random, waste.ok);
-  const budget = computeBudget(map, census, tax);
+  const budget = computeBudget(map, census, tax, ordinanceCost);
   return { census, demand, budget, waste, net: budget.net };
 }

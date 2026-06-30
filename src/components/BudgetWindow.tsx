@@ -41,6 +41,7 @@ export function BudgetWindow({ onClose }: { onClose: () => void }) {
         <tr><td colSpan={3}>Water pumps</td><td className="budget-amt neg">{fmt(report.expense.pumps)}</td></tr>
         <tr><td colSpan={3}>Waste</td><td className="budget-amt neg">{fmt(report.expense.waste)}</td></tr>
         <tr><td colSpan={3}>Civic services</td><td className="budget-amt neg">{fmt(report.expense.civic)}</td></tr>
+        <tr><td colSpan={3}>Ordinances</td><td className={report.expense.ordinances < 0 ? 'budget-amt pos' : 'budget-amt neg'}>{fmt(report.expense.ordinances)}</td></tr>
         <tr className="budget-total"><td colSpan={3}>Total expenses</td><td className="budget-amt neg">{fmt(report.expense.total)}</td></tr>
       </tbody></table>
       <div className="budget-net">

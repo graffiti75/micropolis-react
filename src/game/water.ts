@@ -1,6 +1,6 @@
 import { N, PUMP_CAPACITY } from './constants';
 import { adjacentToWater, conductsWater, isZone, wateredNear, type GameMap } from './grid';
-export function recomputeWater(map: GameMap): void {
+export function recomputeWater(map: GameMap, capacityMult = 1): void {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) map[y][x].watered = false;
   const visited = new Set<number>();
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -25,7 +25,7 @@ export function recomputeWater(map: GameMap): void {
           if (conductsWater(map[ny][nx])) { local.add(key); visited.add(key); queue.push([nx, ny]); }
         }
       }
-      if (sources > 0 && network.length <= sources * PUMP_CAPACITY)
+      if (sources > 0 && network.length <= sources * PUMP_CAPACITY * capacityMult)
         for (const [cx, cy] of network) map[cy][cx].watered = true;
     }
   }
