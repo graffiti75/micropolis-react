@@ -1,6 +1,12 @@
 import type { PricedTool, TaxRates, ZoneType } from './types';
-/** Map is N × N tiles. */
-export const N = 48;
+/** Map is N × N tiles. Mutable: set via setMapSize before (re)building a map. */
+export let N = 48;
+export function setMapSize(n: number): void { N = n; }
+export const MAP_SIZES = [
+  { label: 'Small', n: 32 },
+  { label: 'Medium', n: 48 },
+  { label: 'Large', n: 64 },
+] as const;
 export const TW = 32;
 export const TH = 16;
 export const TW2 = TW / 2;

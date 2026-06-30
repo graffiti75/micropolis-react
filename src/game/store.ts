@@ -1,4 +1,4 @@
-import { COST, MAX_TAX, MIN_TAX, SPEED_MS, STARTING_FUNDS, defaultTaxRates } from './constants';
+import { COST, MAX_TAX, MIN_TAX, SPEED_MS, STARTING_FUNDS, defaultTaxRates, setMapSize } from './constants';
 import { clamp, createMap, type GameMap } from './grid';
 import { NewsService } from './news';
 import { recomputePower } from './power';
@@ -6,7 +6,7 @@ import { recomputeWater } from './water';
 import { computeBudget, computeDemand, simulateMonth, takeCensus } from './simulation';
 import { applyTool } from './tools';
 import { PLANTS, PLANT_ORDER } from './plants';
-import { decodeSaveInto, encodeSave, type SaveData } from './save';
+import { decodeSaveInto, encodeSave, saveSize, type SaveData } from './save';
 import type { BudgetReport, Demand, GridPoint, HudSnapshot, PlantId, SpeedSetting, TaxRates, ToolId, ZoneType } from './types';
 
 export class GameStore {
@@ -152,6 +152,7 @@ export class GameStore {
   }
 
   loadSave(data: SaveData): void {
+    setMapSize(saveSize(data));
     this.rebuildMap();
     const scalars = decodeSaveInto(this.map, data);
     this.funds = scalars.funds;
@@ -165,7 +166,8 @@ export class GameStore {
     this.news.push('City loaded from the archives … welcome back, Mayor …');
     this.notify();
   }
-  newCity(): void {
+  newCity(n?: number): void {
+    if (n) setMapSize(n);
     this.rebuildMap();
     this.funds = STARTING_FUNDS;
     this.month = 0;

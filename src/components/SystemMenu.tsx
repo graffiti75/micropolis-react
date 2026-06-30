@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useGameStore } from '../game/context';
+import { MAP_SIZES } from '../game/constants';
 import { deleteSlot, downloadSave, listSaves, loadFromSlot, parseSaveFile, saveToSlot, type SaveSlot } from '../game/save';
 import { Modal } from './Modal';
 function formatDate(ts: number): string {
@@ -11,6 +12,7 @@ export function SystemMenu({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('My City');
   const [slots, setSlots] = useState<SaveSlot[]>(() => listSaves());
   const [error, setError] = useState<string | null>(null);
+  const [size, setSize] = useState<number>(store.map.length);
   const fileRef = useRef<HTMLInputElement>(null);
   const refresh = () => setSlots(listSaves());
   const handleSave = () => {
@@ -34,7 +36,7 @@ export function SystemMenu({ onClose }: { onClose: () => void }) {
       .catch((err) => setError(err instanceof Error ? err.message : 'Import failed.'));
     e.target.value = '';
   };
-  const handleNewCity = () => { if (confirm('Start a new city? Unsaved progress will be lost.')) { store.newCity(); onClose(); } };
+  const handleNewCity = () => { if (confirm(`Start a new ${MAP_SIZES.find((s) => s.n === size)?.label ?? size + '×' + size} city? Unsaved progress will be lost.`)) { store.newCity(size); onClose(); } };
   return (
     <Modal title="City Files" onClose={onClose} width={400}>
       <div className="menu-row">
@@ -64,6 +66,11 @@ export function SystemMenu({ onClose }: { onClose: () => void }) {
       <div className="menu-row wrap">
         <button className="menu-btn" onClick={handleExport}>Export to file</button>
         <button className="menu-btn" onClick={() => fileRef.current?.click()}>Import from file</button>
+        <select className="menu-input" style={{ flex: '0 0 auto', width: 'auto' }} value={size} onChange={(e) => setSize(Number(e.target.value))} title="Map size for a new city">
+          {MAP_SIZES.map((s) => (
+            <option key={s.n} value={s.n}>{s.label} ({s.n}×{s.n})</option>
+          ))}
+        </select>
         <button className="menu-btn danger" onClick={handleNewCity}>New city</button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={handleImportFile} />
       </div>

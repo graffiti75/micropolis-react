@@ -7,9 +7,13 @@ const STORAGE_PREFIX = 'microopolis:save:';
 const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump'];
 const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
-  v: number; name?: string; ts?: number;
+  v: number; name?: string; ts?: number; size?: number;
   funds: number; month: number; year: number; tax: TaxRates;
   cells: number[]; levels: number[]; origins: Array<[number, number, number, string?]>;
+}
+/** Map dimension a save was made at (older saves infer it from cell count). */
+export function saveSize(save: SaveData): number {
+  return save.size ?? Math.round(Math.sqrt(save.cells.length));
 }
 export interface SaveInput { map: GameMap; funds: number; month: number; year: number; tax: TaxRates; }
 export function encodeSave(input: SaveInput, name?: string): SaveData {
@@ -27,7 +31,7 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
         else origins.push([i, t.origin.ox, t.origin.oy]);
       }
     }
-  return { v: SAVE_VERSION, name, ts: Date.now(), funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, cells, levels, origins };
+  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, cells, levels, origins };
 }
 export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'map'> {
   if (!save || save.cells?.length !== N * N) throw new Error('Save file is corrupt or from a different map size.');
@@ -85,6 +89,7 @@ export function downloadSave(data: SaveData, filename = 'microopolis.city.json')
 }
 export function parseSaveFile(text: string): SaveData {
   const data = JSON.parse(text) as SaveData;
-  if (!data?.cells || data.cells.length !== N * N) throw new Error('Not a valid Microopolis save.');
+  const n = saveSize(data);
+  if (!data?.cells || data.cells.length !== n * n) throw new Error('Not a valid Microopolis save.');
   return data;
 }
