@@ -3,7 +3,7 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null };
+  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null };
 }
 export function createMap(): GameMap {
   const map: GameMap = [];

@@ -6,8 +6,9 @@ import { recomputeWater } from './water';
 import { computeBudget, computeDemand, simulateMonth, takeCensus } from './simulation';
 import { applyTool } from './tools';
 import { PLANTS, PLANT_ORDER } from './plants';
+import { WASTEWORKS, WASTE_ORDER } from './wasteworks';
 import { decodeSaveInto, encodeSave, saveSize, type SaveData } from './save';
-import type { BudgetReport, Demand, GridPoint, HudSnapshot, PlantId, SpeedSetting, TaxRates, ToolId, ZoneType } from './types';
+import type { BudgetReport, Demand, GridPoint, HudSnapshot, PlantId, SpeedSetting, TaxRates, ToolId, WasteId, ZoneType } from './types';
 
 export class GameStore {
   readonly map: GameMap;
@@ -23,6 +24,7 @@ export class GameStore {
   speed: SpeedSetting = 1;
   tool: ToolId = 'select';
   selectedPlant: PlantId = 'coal';
+  selectedWaste: WasteId = 'landfill';
   inspected: GridPoint | null = null;
 
   private mapVersion = 0;
@@ -55,7 +57,7 @@ export class GameStore {
     return {
       funds: this.funds, pop: this.pop, jobs: this.jobs, month: this.month, year: this.year,
       demand: { ...this.demand }, taxRates: { ...this.taxRates }, speed: this.speed, tool: this.tool,
-      selectedPlant: this.selectedPlant,
+      selectedPlant: this.selectedPlant, selectedWaste: this.selectedWaste,
       monthlyNet: this.monthlyNet, inspected: this.inspected, mapVersion: this.mapVersion, toast: this.toast,
     };
   }
@@ -89,6 +91,16 @@ export class GameStore {
     this.notify();
   }
 
+  setWaste(id: WasteId): void {
+    if (WASTEWORKS[id].year > this.year) {
+      this.showToast(`${WASTEWORKS[id].name} unlocks in ${WASTEWORKS[id].year}`);
+      return;
+    }
+    this.selectedWaste = id;
+    this.tool = 'waste';
+    this.inspected = null;
+    this.notify();
+  }
 
 
   beginStroke(): void { this.inStroke = true; this.strokeChanged = false; }
@@ -112,12 +124,14 @@ export class GameStore {
     if (this.tool === 'select') { this.inspect({ gx, gy }); return; }
     if (this.tool === 'pan') return;
     const cost = this.tool === 'plant' ? PLANTS[this.selectedPlant].cost
+      : this.tool === 'waste' ? WASTEWORKS[this.selectedWaste].cost
       : COST[this.tool];
     if (this.funds < cost) {
       if (!this.inStroke) this.showToast(`Not enough funds (§${cost.toLocaleString()})`);
       return;
     }
     const buildId = this.tool === 'plant' ? this.selectedPlant
+      : this.tool === 'waste' ? this.selectedWaste
       : undefined;
     const result = applyTool(this.map, this.tool, gx, gy, buildId);
     if (!result.ok) { if (result.reason && !this.inStroke) this.showToast(result.reason); return; }
@@ -125,6 +139,7 @@ export class GameStore {
     this.funds -= result.cost;
     this.mapVersion++;
     if (this.tool === 'plant') this.news.push(`New ${PLANTS[this.selectedPlant].name} plant comes online …`);
+    else if (this.tool === 'waste') this.news.push(`New ${WASTEWORKS[this.selectedWaste].name} opens … not in my backyard …`);
     else if (this.tool === 'pump') this.news.push('New water pump starts drawing from the lake … fish unimpressed …');
     if (this.inStroke) {
       this.strokeChanged = true;
@@ -174,6 +189,7 @@ export class GameStore {
     this.year = 2000;
     this.taxRates = defaultTaxRates();
     this.selectedPlant = 'coal';
+    this.selectedWaste = 'landfill';
     this.inspected = null;
     this.recomputeUtilities();
     this.refreshStats();
@@ -198,8 +214,10 @@ export class GameStore {
       this.year++;
       for (const id of PLANT_ORDER)
         if (PLANTS[id].year === this.year) this.news.push(`${PLANTS[id].name} power is now available!`);
+      for (const id of WASTE_ORDER)
+        if (WASTEWORKS[id].year === this.year) this.news.push(`${WASTEWORKS[id].name} is now available!`);
     }
-    this.news.monthly(this.map, this.pop, this.funds);
+    this.news.monthly(this.map, this.pop, this.funds, result.waste.ok);
     this.mapVersion++;
     this.notify();
   }

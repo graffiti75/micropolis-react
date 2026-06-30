@@ -9,7 +9,7 @@ const FLAVOR = [
   'Pigeon union demands more statues …',
   'Mysterious arrow cursor seen hovering over city … residents wave …',
 ];
-interface Milestones { blackout: boolean; broke: boolean; pop: Set<number>; }
+interface Milestones { blackout: boolean; broke: boolean; garbage: boolean; pop: Set<number>; }
 const POP_MILESTONES: Array<[number, string]> = [
   [100, 'Milestone: population reaches 100! A real village now …'],
   [500, 'Milestone: 500 citizens call Microopolis home! Town status achieved …'],
@@ -18,10 +18,10 @@ const POP_MILESTONES: Array<[number, string]> = [
 ];
 export class NewsService {
   private queue: string[] = [];
-  private milestones: Milestones = { blackout: false, broke: false, pop: new Set() };
+  private milestones: Milestones = { blackout: false, broke: false, garbage: false, pop: new Set() };
   push(headline: string): void { this.queue.push(headline); }
   next(): string { return this.queue.shift() ?? FLAVOR[Math.floor(Math.random() * FLAVOR.length)]; }
-  monthly(map: GameMap, pop: number, funds: number): void {
+  monthly(map: GameMap, pop: number, funds: number, wasteOk = true): void {
     let zones = 0, unpowered = 0;
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
@@ -33,6 +33,11 @@ export class NewsService {
       this.push('BLACKOUT: most zones have no electricity! Build a coal plant and connect it with power lines or roads …');
     }
     if (unpowered === 0) this.milestones.blackout = false;
+    if (!wasteOk && !this.milestones.garbage) {
+      this.milestones.garbage = true;
+      this.push('Garbage is piling up! Build a landfill or incinerator to handle the trash …');
+    }
+    if (wasteOk) this.milestones.garbage = false;
     if (funds < 0 && !this.milestones.broke) {
       this.milestones.broke = true;
       this.push('City treasury in the red! Advisors suggest panicking calmly …');

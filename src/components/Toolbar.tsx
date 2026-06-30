@@ -1,6 +1,7 @@
 import { useGameStore, useHud } from '../game/context';
 import type { ToolId } from '../game/types';
 import { PLANTS, PLANT_ORDER } from '../game/plants';
+import { WASTEWORKS, WASTE_ORDER } from '../game/wasteworks';
 import { Minimap } from './Minimap';
 interface ToolDef { id: ToolId; icon: string; label: string; cost: string; }
 // First ten drive the 1–9 / 0 number-key shortcuts (see GameCanvas).
@@ -49,6 +50,24 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
             <span className="ico">{p.icon}</span>
             {p.name}
             <span className="cost">{locked ? `🔒 ${p.year}` : fmt(p.cost)}</span>
+          </div>
+        );
+      })}
+      <div className="tool-sep">Waste</div>
+      {WASTE_ORDER.map((id) => {
+        const w = WASTEWORKS[id];
+        const locked = w.year > hud.year;
+        const active = hud.tool === 'waste' && hud.selectedWaste === id;
+        return (
+          <div
+            key={id}
+            className={`tool ${active ? 'active' : ''} ${locked ? 'locked' : ''}`}
+            title={locked ? `Unlocks in ${w.year}` : w.blurb}
+            onClick={() => { if (!locked) store.setWaste(id); }}
+          >
+            <span className="ico">{w.icon}</span>
+            {w.name}
+            <span className="cost">{locked ? `🔒 ${w.year}` : fmt(w.cost)}</span>
           </div>
         );
       })}

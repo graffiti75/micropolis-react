@@ -1,10 +1,10 @@
 import { N } from './constants';
 import { tileNoise } from './rng';
 import type { GameMap } from './grid';
-import type { TaxRates, TileType, PlantId } from './types';
+import type { TaxRates, TileType, PlantId, WasteId } from './types';
 export const SAVE_VERSION = 3;
 const STORAGE_PREFIX = 'microopolis:save:';
-const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump'];
+const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump','waste'];
 const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
   v: number; name?: string; ts?: number; size?: number;
@@ -28,6 +28,7 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
       levels[i] = t.lvl;
       if (t.origin) {
         if (t.t === 'plant') origins.push([i, t.origin.ox, t.origin.oy, t.plantId ?? 'coal']);
+        else if (t.t === 'waste') origins.push([i, t.origin.ox, t.origin.oy, t.wasteId ?? 'landfill']);
         else origins.push([i, t.origin.ox, t.origin.oy]);
       }
     }
@@ -41,7 +42,7 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
       const t = map[y][x];
       t.t = TYPE_CODES[save.cells[i]] ?? 'grass';
       t.lvl = save.levels[i] ?? 0;
-      t.origin = null; t.powered = false; t.watered = false; t.plantId = null; t.noise = tileNoise(x, y);
+      t.origin = null; t.powered = false; t.watered = false; t.plantId = null; t.wasteId = null; t.noise = tileNoise(x, y);
     }
   for (const e of save.origins ?? []) {
     const [i, ox, oy] = e;
@@ -50,6 +51,7 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
       map[y][x].origin = { ox, oy };
       if (e[3]) {
         if (map[y][x].t === 'plant') map[y][x].plantId = e[3] as PlantId;
+        else if (map[y][x].t === 'waste') map[y][x].wasteId = e[3] as WasteId;
       }
     }
   }

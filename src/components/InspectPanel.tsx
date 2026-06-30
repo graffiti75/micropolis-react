@@ -2,11 +2,12 @@ import { useGameStore, useHud } from '../game/context';
 import { PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
 import { adjacentToWater, isZone, roadNear, tileAt } from '../game/grid';
 import { PLANTS } from '../game/plants';
+import { WASTEWORKS } from '../game/wasteworks';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
   pipe: 'Water Pipe', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
-  I: 'Industrial Zone', plant: 'Power Plant', park: 'Park',
+  I: 'Industrial Zone', plant: 'Power Plant', waste: 'Waste Facility', park: 'Park',
 };
 const ok = (text: string) => <span style={{ color: 'var(--ok)' }}>{text}</span>;
 const bad = (text: string) => <span style={{ color: 'var(--danger)' }}>{text}</span>;
@@ -43,6 +44,17 @@ export function InspectPanel() {
             <br />Maintenance: §{PLANTS[tile.plantId ?? 'coal'].maint}/mo
           </>
         )}
+        {tile.t === 'waste' && (() => {
+          const def = WASTEWORKS[tile.wasteId ?? 'landfill'];
+          return (
+            <>
+              <br />Type: {def.name}
+              {def.id === 'recycling' ? (<><br />Cuts garbage {Math.round(def.reduce * 100)}%</>) : (<><br />Handles {def.capacity} tons/mo</>)}
+              {def.id === 'landfill' && (<><br />{tile.lvl >= 100 ? bad('FULL — replace it') : `Filled: ${Math.round(tile.lvl)}%`}</>)}
+              <br />Maintenance: §{def.maint}/mo
+            </>
+          );
+        })()}
         {tile.t === 'pump' && (
           <>
             <br />Water source: {adjacentToWater(store.map, point.gx, point.gy) ? ok('touching water') : bad('not on water')}

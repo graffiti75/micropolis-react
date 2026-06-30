@@ -2,8 +2,10 @@ import { isoX, isoY } from '../game/camera';
 import { N, ORIGIN_Y, PALETTE } from '../game/constants';
 import { isZone, type GameMap } from '../game/grid';
 import { PLANTS } from '../game/plants';
+import { WASTEWORKS } from '../game/wasteworks';
 import type { Camera, GridPoint, Tile, ToolId, ZoneType } from '../game/types';
 import type { PlantDef } from '../game/plants';
+import type { WasteDef } from '../game/wasteworks';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -77,6 +79,7 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
   if (tile.t === 'road') { poly(ctx, b, PALETTE.roadTop); return; }
   if (tile.t === 'park') { poly(ctx, b, PALETTE.parkTop); return; }
   if (tile.t === 'plant') { poly(ctx, b, '#6a6a70'); return; }
+  if (tile.t === 'waste') { poly(ctx, b, '#5a5247'); return; }
   if (tile.t === 'pipe') { poly(ctx, b, grass); return; }
   if (tile.t === 'pump') { poly(ctx, b, PALETTE.concrete); return; }
   if (isZone(tile.t)) {
@@ -232,6 +235,23 @@ function drawPlant(ctx: Ctx, def: PlantDef, ox: number, oy: number): void {
   ctx.fillText(def.icon, cx, cy + 4);
   ctx.textAlign = 'left';
 }
+function drawWaste(ctx: Ctx, def: WasteDef, tile: Tile, ox: number, oy: number): void {
+  const fill = def.id === 'landfill' ? tile.lvl / 100 : 1;
+  const h = def.id === 'landfill' ? 4 + fill * 12 : 16;
+  drawPrismAt(ctx, ox, oy, 2, 2, h, def.color, shade(def.color, 1.25), shade(def.color, 0.62));
+  const cx = isoX(ox + 1, oy + 1);
+  const cy = isoY(ox + 1, oy + 1) - h;
+  if (def.id === 'incinerator') { ctx.fillStyle = '#555'; ctx.fillRect(cx + 3, cy - 12, 3.5, 12); }
+  ctx.textAlign = 'center';
+  ctx.font = '12px monospace';
+  ctx.fillText(def.icon, cx, cy + 4);
+  if (def.id === 'landfill' && tile.lvl >= 100) {
+    ctx.fillStyle = '#e2c24a';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText('FULL', cx, cy - 5);
+  }
+  ctx.textAlign = 'left';
+}
 
 export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; }
 export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput): void {
@@ -253,11 +273,14 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       else if (tile.t === 'plant' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
         drawPlant(ctx, PLANTS[tile.plantId ?? 'coal'], tile.origin.ox, tile.origin.oy);
       }
+      else if (tile.t === 'waste' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
+        drawWaste(ctx, WASTEWORKS[tile.wasteId ?? 'landfill'], tile, tile.origin.ox, tile.origin.oy);
+      }
     }
   }
   if (hover.gx >= 0 && hover.gy >= 0 && hover.gx < N && hover.gy < N && tool !== 'pan') {
     poly(ctx, tileBase(hover.gx, hover.gy), null, '#ffffff', 1 / cam.z);
-    if (tool === 'plant') {
+    if (tool === 'plant' || tool === 'waste') {
       const footprint: Pt[] = [
         tileBase(hover.gx, hover.gy)[0],
         tileBase(hover.gx + 1, hover.gy)[1],
