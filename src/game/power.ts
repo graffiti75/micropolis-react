@@ -1,5 +1,6 @@
-import { N, PLANT_CAPACITY } from './constants';
+import { N } from './constants';
 import { conductsPower, type GameMap } from './grid';
+import { PLANTS } from './plants';
 
 export function recomputePower(map: GameMap): void {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) map[y][x].powered = false;
@@ -19,7 +20,7 @@ export function recomputePower(map: GameMap): void {
         network.push([cx, cy]);
         const cur = map[cy][cx];
         if (cur.t === 'plant' && cur.origin?.ox === cx && cur.origin?.oy === cy)
-          capacity += PLANT_CAPACITY;
+          capacity += PLANTS[cur.plantId ?? 'coal'].capacity;
         for (const [dx, dy] of DIRS) {
           const nx = cx + dx, ny = cy + dy;
           if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;

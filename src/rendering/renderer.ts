@@ -1,7 +1,9 @@
 import { isoX, isoY } from '../game/camera';
 import { N, ORIGIN_Y, PALETTE } from '../game/constants';
 import { isZone, type GameMap } from '../game/grid';
+import { PLANTS } from '../game/plants';
 import type { Camera, GridPoint, Tile, ToolId, ZoneType } from '../game/types';
+import type { PlantDef } from '../game/plants';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -220,14 +222,14 @@ function drawZoneBuilding(ctx: Ctx, tile: Tile, gx: number, gy: number, zoom: nu
     ctx.textAlign = 'left';
   }
 }
-function drawPlant(ctx: Ctx, ox: number, oy: number): void {
-  const color = '#6a6a70';
-  drawPrismAt(ctx, ox, oy, 2, 2, 22, color, shade(color, 1.28), shade(color, 0.62));
+function drawPlant(ctx: Ctx, def: PlantDef, ox: number, oy: number): void {
+  drawPrismAt(ctx, ox, oy, 2, 2, 22, def.color, shade(def.color, 1.28), shade(def.color, 0.62));
   const cx = isoX(ox + 1, oy + 1);
   const cy = isoY(ox + 1, oy + 1) - 22;
+  // emblem identifying the plant type
   ctx.textAlign = 'center';
   ctx.font = '13px monospace';
-  ctx.fillText('🏭', cx, cy + 4);
+  ctx.fillText(def.icon, cx, cy + 4);
   ctx.textAlign = 'left';
 }
 
@@ -249,7 +251,7 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       else if (tile.t === 'park') drawParkProps(ctx, gx, gy);
       else if (isZone(tile.t)) drawZoneBuilding(ctx, tile, gx, gy, cam.z, frame);
       else if (tile.t === 'plant' && tile.origin && tile.origin.ox + 1 === gx && tile.origin.oy + 1 === gy) {
-        drawPlant(ctx, tile.origin.ox, tile.origin.oy);
+        drawPlant(ctx, PLANTS[tile.plantId ?? 'coal'], tile.origin.ox, tile.origin.oy);
       }
     }
   }

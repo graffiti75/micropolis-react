@@ -1,7 +1,7 @@
 import { N } from './constants';
 import { tileNoise } from './rng';
 import type { GameMap } from './grid';
-import type { TaxRates, TileType } from './types';
+import type { TaxRates, TileType, PlantId } from './types';
 export const SAVE_VERSION = 3;
 const STORAGE_PREFIX = 'microopolis:save:';
 const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump'];
@@ -9,20 +9,23 @@ const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
   v: number; name?: string; ts?: number;
   funds: number; month: number; year: number; tax: TaxRates;
-  cells: number[]; levels: number[]; origins: Array<[number, number, number]>;
+  cells: number[]; levels: number[]; origins: Array<[number, number, number, string?]>;
 }
 export interface SaveInput { map: GameMap; funds: number; month: number; year: number; tax: TaxRates; }
 export function encodeSave(input: SaveInput, name?: string): SaveData {
   const cells: number[] = new Array(N * N);
   const levels: number[] = new Array(N * N);
-  const origins: Array<[number, number, number]> = [];
+  const origins: Array<[number, number, number, string?]> = [];
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const i = y * N + x;
       const t = input.map[y][x];
       cells[i] = CODE_OF.get(t.t) ?? 0;
       levels[i] = t.lvl;
-      if (t.origin) origins.push([i, t.origin.ox, t.origin.oy]);
+      if (t.origin) {
+        if (t.t === 'plant') origins.push([i, t.origin.ox, t.origin.oy, t.plantId ?? 'coal']);
+        else origins.push([i, t.origin.ox, t.origin.oy]);
+      }
     }
   return { v: SAVE_VERSION, name, ts: Date.now(), funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, cells, levels, origins };
 }
@@ -34,12 +37,17 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
       const t = map[y][x];
       t.t = TYPE_CODES[save.cells[i]] ?? 'grass';
       t.lvl = save.levels[i] ?? 0;
-      t.origin = null; t.powered = false; t.watered = false; t.noise = tileNoise(x, y);
+      t.origin = null; t.powered = false; t.watered = false; t.plantId = null; t.noise = tileNoise(x, y);
     }
   for (const e of save.origins ?? []) {
     const [i, ox, oy] = e;
     const y = Math.floor(i / N), x = i % N;
-    if (map[y]?.[x]) map[y][x].origin = { ox, oy };
+    if (map[y]?.[x]) {
+      map[y][x].origin = { ox, oy };
+      if (e[3]) {
+        if (map[y][x].t === 'plant') map[y][x].plantId = e[3] as PlantId;
+      }
+    }
   }
   return { funds: save.funds ?? 0, month: save.month ?? 0, year: save.year ?? 2000, tax: save.tax ?? { R: 9, C: 9, I: 9 } };
 }

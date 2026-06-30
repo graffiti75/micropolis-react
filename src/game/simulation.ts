@@ -1,5 +1,6 @@
 import { MAINTENANCE, N, NO_WATER_LEVEL_CAP, TAX_DEMAND_FACTOR, TAX_VALUE, DEFAULT_TAX, YIELD_PER_LEVEL } from './constants';
 import { amenityNear, clamp, isZone, roadNear, type GameMap } from './grid';
+import { PLANTS } from './plants';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
 import type { BudgetReport, Demand, TaxRates, ZoneType } from './types';
@@ -51,7 +52,7 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates): Budg
       else if (t.t === 'pipe') pipes++;
       else if (t.t === 'park') parks++;
       else if (t.t === 'pump') pumps++;
-      else if (t.t === 'plant' && t.origin?.ox === x && t.origin?.oy === y) plantMaint += MAINTENANCE.plant;
+      else if (t.t === 'plant' && t.origin?.ox === x && t.origin?.oy === y) plantMaint += PLANTS[t.plantId ?? 'coal'].maint;
     }
   const income = {
     R: Math.round((census.pop * TAX_VALUE.R * tax.R) / 100),

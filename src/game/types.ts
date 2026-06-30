@@ -5,7 +5,10 @@ export interface Tile {
   watered: boolean;
   noise: number;
   origin: { ox: number; oy: number } | null;
+  plantId: PlantId | null;
 }
+export type PlantId =
+  | 'coal' | 'oil' | 'gas' | 'nuclear' | 'wind' | 'solar' | 'microwave' | 'fusion';
 export type TileType =
   | 'grass' | 'tree' | 'water' | 'road' | 'wire' | 'pipe' | 'pump'
   | 'park' | 'plant' | 'R' | 'C' | 'I';
@@ -29,7 +32,7 @@ export interface BudgetReport {
 export interface HudSnapshot {
   funds: number; pop: number; jobs: number; month: number; year: number;
   demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId;
- 
+  selectedPlant: PlantId;
   monthlyNet: number; inspected: GridPoint | null; mapVersion: number;
   toast: { id: number; text: string } | null;
 }

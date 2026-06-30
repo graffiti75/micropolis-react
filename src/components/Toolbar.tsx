@@ -1,5 +1,6 @@
 import { useGameStore, useHud } from '../game/context';
 import type { ToolId } from '../game/types';
+import { PLANTS, PLANT_ORDER } from '../game/plants';
 import { Minimap } from './Minimap';
 interface ToolDef { id: ToolId; icon: string; label: string; cost: string; }
 // First ten drive the 1–9 / 0 number-key shortcuts (see GameCanvas).
@@ -15,6 +16,7 @@ export const TOOL_ORDER: ToolDef[] = [
   { id: 'I', icon: '🏭', label: 'Industrial', cost: '§30' },
   { id: 'park', icon: '🌳', label: 'Park', cost: '§60' },
 ];
+const fmt = (n: number) => '§' + n.toLocaleString('en-US');
 export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number) => void }) {
   const hud = useHud();
   const store = useGameStore();
@@ -32,11 +34,24 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
         Water Pump
         <span className="cost">§800</span>
       </div>
-      <div className={`tool ${hud.tool === 'plant' ? 'active' : ''}`} onClick={() => store.setTool('plant')}>
-        <span className="ico">🏭</span>
-        Power Plant
-        <span className="cost">§2,500</span>
-      </div>
+      <div className="tool-sep">Power Plants</div>
+      {PLANT_ORDER.map((id) => {
+        const p = PLANTS[id];
+        const locked = p.year > hud.year;
+        const active = hud.tool === 'plant' && hud.selectedPlant === id;
+        return (
+          <div
+            key={id}
+            className={`tool ${active ? 'active' : ''} ${locked ? 'locked' : ''}`}
+            title={locked ? `Unlocks in ${p.year}` : `${p.blurb} (${p.capacity} tiles)`}
+            onClick={() => { if (!locked) store.setPlant(id); }}
+          >
+            <span className="ico">{p.icon}</span>
+            {p.name}
+            <span className="cost">{locked ? `🔒 ${p.year}` : fmt(p.cost)}</span>
+          </div>
+        );
+      })}
       <Minimap onFocusTile={onFocusTile} />
     </div>
   );

@@ -1,6 +1,7 @@
 import { useGameStore, useHud } from '../game/context';
-import { MAINTENANCE, PLANT_CAPACITY, PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
+import { PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
 import { adjacentToWater, isZone, roadNear, tileAt } from '../game/grid';
+import { PLANTS } from '../game/plants';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
@@ -37,9 +38,9 @@ export function InspectPanel() {
         )}
         {tile.t === 'plant' && (
           <>
-            <br />Type: Power Plant
-            <br />Output: {PLANT_CAPACITY} tiles
-            <br />Maintenance: §{MAINTENANCE.plant}/mo
+            <br />Type: {PLANTS[tile.plantId ?? 'coal'].name}
+            <br />Output: {PLANTS[tile.plantId ?? 'coal'].capacity} tiles
+            <br />Maintenance: §{PLANTS[tile.plantId ?? 'coal'].maint}/mo
           </>
         )}
         {tile.t === 'pump' && (
