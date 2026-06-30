@@ -29,6 +29,8 @@ export class GameStore {
   private listeners = new Set<() => void>();
   private snapshot: HudSnapshot;
   private lastSimAt = 0;
+  private inStroke = false;
+  private strokeChanged = false;
 
   constructor() {
     this.map = createMap();
@@ -76,6 +78,15 @@ export class GameStore {
 
 
 
+  beginStroke(): void { this.inStroke = true; this.strokeChanged = false; }
+  endStroke(): void {
+    this.inStroke = false;
+    if (this.strokeChanged) {
+      this.strokeChanged = false;
+      this.recomputeUtilities();
+      this.notify();
+    }
+  }
 
   setTaxRate(zone: ZoneType, rate: number): void {
     this.taxRates[zone] = clamp(Math.round(rate), MIN_TAX, MAX_TAX);
@@ -89,18 +100,22 @@ export class GameStore {
     if (this.tool === 'pan') return;
     const cost = COST[this.tool];
     if (this.funds < cost) {
-      this.showToast(`Not enough funds (§${cost.toLocaleString()})`);
+      if (!this.inStroke) this.showToast(`Not enough funds (§${cost.toLocaleString()})`);
       return;
     }
     const result = applyTool(this.map, this.tool, gx, gy);
-    if (!result.ok) { if (result.reason) this.showToast(result.reason); return; }
+    if (!result.ok) { if (result.reason && !this.inStroke) this.showToast(result.reason); return; }
     if (!result.changedMap) return;
     this.funds -= result.cost;
     this.mapVersion++;
     if (this.tool === 'plant') this.news.push('New power plant comes online …');
     else if (this.tool === 'pump') this.news.push('New water pump starts drawing from the lake … fish unimpressed …');
-    this.recomputeUtilities();
-    this.notify();
+    if (this.inStroke) {
+      this.strokeChanged = true;
+    } else {
+      this.recomputeUtilities();
+      this.notify();
+    }
   }
 
   getBudgetReport(): BudgetReport {

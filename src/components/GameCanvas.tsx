@@ -51,7 +51,23 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
     let lastP: { x: number; y: number } | null = null;
     let touchMode: 'pan' | 'place' | 'zoom' | null = null;
     let lastDist = 0;
+    let lastPaint: { gx: number; gy: number } | null = null;
 
+    // Bresenham: fill every tile between two points so fast drags leave no gaps.
+    const paintLine = (a: GridPoint, b: GridPoint) => {
+      let x0 = a.gx, y0 = a.gy;
+      const x1 = b.gx, y1 = b.gy;
+      const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      let err = dx - dy;
+      for (;;) {
+        store.place(x0, y0);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx) { err += dx; y0 += sy; }
+      }
+    };
 
     const pos = (e: MouseEvent | Touch) => {
       const r = cv.getBoundingClientRect();
@@ -69,12 +85,16 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
         panning = true; lastP = p; return;
       }
       dragging = true;
+      store.beginStroke();
       const start = screenToTile(p.x, p.y, cam, cv.width);
       store.place(start.gx, start.gy);
+      lastPaint = start;
     };
     const onMouseUp = () => {
+      if (dragging) store.endStroke();
       dragging = false;
       panning = false;
+      lastPaint = null;
     };
     const onMouseMove = (e: MouseEvent) => {
       const p = pos(e);
@@ -86,7 +106,9 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       }
       hoverRef.current = screenToTile(p.x, p.y, cam, cv.width);
       if (dragging && store.tool !== 'select') {
-        store.place(hoverRef.current.gx, hoverRef.current.gy);
+        if (lastPaint) paintLine(lastPaint, hoverRef.current);
+        else store.place(hoverRef.current.gx, hoverRef.current.gy);
+        lastPaint = hoverRef.current;
       }
     };
     const onWheel = (e: WheelEvent) => {
@@ -101,9 +123,11 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       if (store.tool === 'pan') { touchMode = 'pan'; lastP = p; }
       else {
         touchMode = 'place';
+        store.beginStroke();
         const tilePos = screenToTile(p.x, p.y, cam, cv.width);
         hoverRef.current = tilePos;
         store.place(tilePos.gx, tilePos.gy);
+        lastPaint = tilePos;
       }
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -122,12 +146,16 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       } else if (touchMode === 'place') {
         hoverRef.current = screenToTile(p.x, p.y, cam, cv.width);
         if (store.tool !== 'select') {
-          store.place(hoverRef.current.gx, hoverRef.current.gy);
+          if (lastPaint) paintLine(lastPaint, hoverRef.current);
+          else store.place(hoverRef.current.gx, hoverRef.current.gy);
+          lastPaint = hoverRef.current;
         }
       }
     };
     const onTouchEnd = () => {
+      if (touchMode === 'place') store.endStroke();
       touchMode = null;
+      lastPaint = null;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
