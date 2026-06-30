@@ -3,7 +3,7 @@ import { clamp, createMap, type GameMap } from './grid';
 import { NewsService } from './news';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
-import { computeBudget, computeDemand, computeServices, simulateMonth, takeCensus } from './simulation';
+import { computeBudget, computeDemand, computeServices, computeTraffic, simulateMonth, takeCensus } from './simulation';
 import { applyTool } from './tools';
 import { PLANTS, PLANT_ORDER } from './plants';
 import { WASTEWORKS, WASTE_ORDER } from './wasteworks';
@@ -11,7 +11,7 @@ import { CIVICS, CIVIC_ORDER } from './civics';
 import { ORDINANCES, aggregateOrdinances, defaultOrdinances, ordinanceMonthlyCost, type OrdinanceState } from './ordinances';
 import { DEALS, aggregateDeals, defaultDeals, type DealState } from './neighbors';
 import { decodeSaveInto, encodeSave, saveSize, type SaveData } from './save';
-import type { BudgetReport, CivicId, DealId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, WasteId, ZoneType } from './types';
+import type { BudgetReport, CivicId, DealId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, ViewLayer, WasteId, ZoneType } from './types';
 
 export class GameStore {
   readonly map: GameMap;
@@ -28,12 +28,14 @@ export class GameStore {
   monthlyNet = 0;
   speed: SpeedSetting = 1;
   tool: ToolId = 'select';
+  layer: ViewLayer = 'none';
   selectedPlant: PlantId = 'coal';
   selectedWaste: WasteId = 'landfill';
   selectedCivic: CivicId = 'police';
   inspected: GridPoint | null = null;
 
   private mapVersion = 0;
+  private seed = 1337;
   private toastId = 0;
   private toast: { id: number; text: string } | null = null;
   private listeners = new Set<() => void>();
@@ -43,7 +45,7 @@ export class GameStore {
   private strokeChanged = false;
 
   constructor() {
-    this.map = createMap();
+    this.map = createMap(this.seed);
     this.recomputeUtilities();
     this.news.push('Breaking ground on a brand-new city … good luck, Mayor …');
     this.snapshot = this.buildSnapshot();
@@ -66,6 +68,7 @@ export class GameStore {
       selectedPlant: this.selectedPlant, selectedWaste: this.selectedWaste, selectedCivic: this.selectedCivic,
       ordinances: { ...this.ordinances },
       deals: { ...this.deals },
+      layer: this.layer,
       monthlyNet: this.monthlyNet, inspected: this.inspected, mapVersion: this.mapVersion, toast: this.toast,
     };
   }
@@ -75,6 +78,7 @@ export class GameStore {
     recomputePower(this.map, 1 + eff.powerBoost, nb.powerFlat);
     recomputeWater(this.map, 1 + eff.waterBoost, nb.waterFlat);
     computeServices(this.map, eff.valueDelta, 1 - eff.pollutionRelief);
+    computeTraffic(this.map);
   }
   private refreshStats(): void {
     const census = takeCensus(this.map);
@@ -90,6 +94,7 @@ export class GameStore {
   }
   setSpeed(speed: SpeedSetting): void { this.speed = speed; this.notify(); }
   togglePause(): void { this.setSpeed(this.speed === 0 ? 1 : 0); }
+  setLayer(layer: ViewLayer): void { this.layer = layer; this.notify(); }
 
   setPlant(id: PlantId): void {
     if (PLANTS[id].year > this.year) {
@@ -199,18 +204,19 @@ export class GameStore {
   }
 
   exportSave(name?: string): SaveData {
-    return encodeSave({ map: this.map, funds: this.funds, month: this.month, year: this.year, tax: this.taxRates, ordinances: this.ordinances, deals: this.deals }, name);
+    return encodeSave({ map: this.map, seed: this.seed, funds: this.funds, month: this.month, year: this.year, tax: this.taxRates, ordinances: this.ordinances, deals: this.deals }, name);
   }
   /** Rebuild this.map in place (preserving the array reference the canvas holds). */
-  private rebuildMap(): void {
-    const fresh = createMap();
+  private rebuildMap(seed: number): void {
+    const fresh = createMap(seed);
     this.map.length = fresh.length;
     for (let y = 0; y < fresh.length; y++) this.map[y] = fresh[y];
   }
 
   loadSave(data: SaveData): void {
     setMapSize(saveSize(data));
-    this.rebuildMap();
+    this.seed = data.seed ?? 1337;
+    this.rebuildMap(this.seed);
     const scalars = decodeSaveInto(this.map, data);
     this.funds = scalars.funds;
     this.month = scalars.month;
@@ -225,9 +231,10 @@ export class GameStore {
     this.news.push('City loaded from the archives … welcome back, Mayor …');
     this.notify();
   }
-  newCity(n?: number): void {
+  newCity(seed = (Math.random() * 2 ** 31) | 0, n?: number): void {
     if (n) setMapSize(n);
-    this.rebuildMap();
+    this.seed = seed;
+    this.rebuildMap(seed);
     this.funds = STARTING_FUNDS;
     this.month = 0;
     this.year = 2000;

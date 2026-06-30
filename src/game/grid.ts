@@ -3,23 +3,43 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0 };
+  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0, height: 0.5, traffic: 0 };
 }
-export function createMap(): GameMap {
+export function createMap(seed = 1337): GameMap {
   const map: GameMap = [];
   for (let y = 0; y < N; y++) {
     const row: Tile[] = [];
     for (let x = 0; x < N; x++) row.push(makeTile(x, y));
     map.push(row);
   }
-  const rnd = mulberry32(1337);
+  // Two-octave value-noise heightmap (smooth rolling terrain).
+  const makeLattice = (s: number, cell: number) => {
+    const rnd = mulberry32(s);
+    const gw = Math.ceil(N / cell) + 2;
+    const vals = new Array(gw * gw);
+    for (let i = 0; i < vals.length; i++) vals[i] = rnd();
+    const fade = (t: number) => t * t * (3 - 2 * t);
+    return (x: number, y: number) => {
+      const fx = x / cell, fy = y / cell;
+      const x0 = Math.floor(fx), y0 = Math.floor(fy);
+      const tx = fade(fx - x0), ty = fade(fy - y0);
+      const a = vals[y0 * gw + x0], b = vals[y0 * gw + x0 + 1];
+      const c = vals[(y0 + 1) * gw + x0], d = vals[(y0 + 1) * gw + x0 + 1];
+      return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+    };
+  };
+  const coarse = makeLattice(seed ^ 0x9e3779b9, Math.max(6, Math.floor(N / 5)));
+  const fine = makeLattice(seed ^ 0x85ebca6b, Math.max(3, Math.floor(N / 12)));
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) map[y][x].height = coarse(x, y) * 0.62 + fine(x, y) * 0.38;
+  const rnd = mulberry32(seed);
   const lakeCx = N * 0.79, lakeCy = N * 0.21;
   const lakeRx = Math.max(4, N * 0.15), lakeRy = Math.max(3, N * 0.1);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const dx = (x - lakeCx) / lakeRx;
       const dy = (y - lakeCy) / lakeRy;
-      if (dx * dx + dy * dy < 1) { map[y][x].t = 'water'; continue; }
+      if (dx * dx + dy * dy < 1) { map[y][x].t = 'water'; map[y][x].height = 0.10 + map[y][x].height * 0.12; continue; }
       if (rnd() < 0.085) map[y][x].t = 'tree';
     }
   }

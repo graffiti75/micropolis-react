@@ -8,6 +8,7 @@ import { SystemMenu } from './components/SystemMenu';
 import { Ticker } from './components/Ticker';
 import { Toast } from './components/Toast';
 import { Toolbar } from './components/Toolbar';
+import { LayerBar } from './components/LayerBar';
 import { TopBar } from './components/TopBar';
 import { useHud } from './game/context';
 type ModalId = 'budget' | 'laws' | 'deals' | 'menu' | null;
@@ -22,6 +23,7 @@ export function App() {
         <Toolbar onFocusTile={(gx, gy) => canvasRef.current?.focus(gx, gy)} />
         <div id="viewport" data-tool={tool}>
           <GameCanvas ref={canvasRef} />
+          <LayerBar />
           <InspectPanel />
           <Toast />
         </div>

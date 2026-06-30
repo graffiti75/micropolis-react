@@ -12,6 +12,10 @@ export interface Tile {
   value: number;
   /** Service-coverage bitmask (police/fire/health/edu). */
   services: number;
+  /** Terrain elevation 0..1 (static, from map seed). */
+  height: number;
+  /** Road traffic load 0..1, recomputed from nearby activity. */
+  traffic: number;
 }
 export type PlantId =
   | 'coal' | 'oil' | 'gas' | 'nuclear' | 'wind' | 'solar' | 'microwave' | 'fusion';
@@ -30,6 +34,7 @@ export type OrdinanceId =
   | 'homeownerGrants' | 'gambling' | 'beautification' | 'cleanAir';
 export type DealId =
   | 'buyPower' | 'sellPower' | 'buyWater' | 'sellWater' | 'exportTrash' | 'importTrash';
+export type ViewLayer = 'none' | 'traffic' | 'underground' | 'height' | 'power' | 'landvalue';
 export interface Demand { R: number; C: number; I: number; }
 export interface TaxRates { R: number; C: number; I: number; }
 export type SpeedSetting = 0 | 1 | 2 | 3;
@@ -48,6 +53,7 @@ export interface HudSnapshot {
   selectedPlant: PlantId; selectedWaste: WasteId; selectedCivic: CivicId;
   ordinances: Record<OrdinanceId, boolean>;
   deals: Record<DealId, boolean>;
+  layer: ViewLayer;
   monthlyNet: number; inspected: GridPoint | null; mapVersion: number;
   toast: { id: number; text: string } | null;
 }

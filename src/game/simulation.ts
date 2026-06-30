@@ -164,10 +164,25 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordin
   return { income, expense, net: income.total - expense.total, funds: 0, taxRates: { ...tax } };
 }
 // Lightweight traffic heatmap: a road's load tracks built-up activity around it.
+export function computeTraffic(map: GameMap): void {
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const t = map[y][x];
+      if (t.t !== 'road') { t.traffic = 0; continue; }
+      let load = 0;
+      for (let dy = -3; dy <= 3; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const z = tileAt(map, x + dx, y + dy);
+          if (z && isZone(z.t)) load += z.lvl;
+        }
+      t.traffic = clamp(load / 55, 0, 1);
+    }
+}
 export function simulateMonth(map: GameMap, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS, ordinanceCost = 0, nb: NeighborEffects = ZERO_NEIGHBOR): MonthResult {
   recomputePower(map, 1 + eff.powerBoost, nb.powerFlat);
   recomputeWater(map, 1 + eff.waterBoost, nb.waterFlat);
   computeServices(map, eff.valueDelta, 1 - eff.pollutionRelief);
+  computeTraffic(map);
   const census = takeCensus(map);
   const demand = computeDemand(census, tax, eff);
   const waste = processWaste(map, eff.garbageReduce, nb.garbageFlat);

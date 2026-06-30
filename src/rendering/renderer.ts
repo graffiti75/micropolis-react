@@ -4,7 +4,7 @@ import { isZone, type GameMap } from '../game/grid';
 import { PLANTS } from '../game/plants';
 import { WASTEWORKS } from '../game/wasteworks';
 import { CIVICS } from '../game/civics';
-import type { Camera, GridPoint, Tile, ToolId, ZoneType } from '../game/types';
+import type { Camera, GridPoint, Tile, ToolId, ViewLayer, ZoneType } from '../game/types';
 import type { PlantDef } from '../game/plants';
 import type { WasteDef } from '../game/wasteworks';
 import type { CivicDef } from '../game/civics';
@@ -270,12 +270,89 @@ function drawCivic(ctx: Ctx, def: CivicDef, tile: Tile, ox: number, oy: number):
   ctx.textAlign = 'left';
 }
 
-export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; }
+// ---- Data-view overlays -------------------------------------------------
+function hexToRgb(h: string): [number, number, number] {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function gradient(stops: Array<[number, string]>, t: number): string {
+  t = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [p0, c0] = stops[i - 1], [p1, c1] = stops[i];
+      const k = (t - p0) / (p1 - p0 || 1);
+      const A = hexToRgb(c0), B = hexToRgb(c1);
+      return `rgb(${Math.round(A[0] + (B[0] - A[0]) * k)},${Math.round(A[1] + (B[1] - A[1]) * k)},${Math.round(A[2] + (B[2] - A[2]) * k)})`;
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+const HEIGHT_STOPS: Array<[number, string]> = [[0, '#13384f'], [0.22, '#2e6fa3'], [0.34, '#caa86a'], [0.5, '#4d8c45'], [0.72, '#6b5a3a'], [0.88, '#9a8a6a'], [1, '#f2f2f2']];
+const HEAT_STOPS: Array<[number, string]> = [[0, '#2f7d3a'], [0.5, '#e2c24a'], [1, '#d9483b']];
+const VALUE_STOPS: Array<[number, string]> = [[0, '#b03a2e'], [0.5, '#e2c24a'], [1, '#3fae5a']];
+
+function baseOverlayColor(tile: Tile): string {
+  if (tile.t === 'water') return '#16323f';
+  if (tile.t === 'road') return '#33343a';
+  if (isZone(tile.t)) return '#283228';
+  if (tile.t === 'tree') return '#1d2e22';
+  return '#1b2620';
+}
+function layerColor(tile: Tile, layer: ViewLayer): string | null {
+  switch (layer) {
+    case 'height':
+      return gradient(HEIGHT_STOPS, tile.height);
+    case 'traffic':
+      return tile.t === 'road' ? gradient(HEAT_STOPS, tile.traffic) : null;
+    case 'underground':
+      if (tile.t === 'pipe' || tile.t === 'pump') return tile.watered ? '#3aa0c4' : '#3a4a52';
+      return null;
+    case 'power':
+      if (tile.t === 'plant') return '#ffc933';
+      if (isZone(tile.t)) return tile.powered ? '#37c4d6' : '#d9483b';
+      if (tile.t === 'wire' || tile.t === 'road' || tile.t === 'park' || tile.t === 'civic') return tile.powered ? '#2f8f9c' : '#5a4a4a';
+      return null;
+    case 'landvalue':
+      return isZone(tile.t) ? gradient(VALUE_STOPS, tile.value) : null;
+    default:
+      return null;
+  }
+}
+function drawOverlay(ctx: Ctx, map: GameMap, layer: ViewLayer): void {
+  for (let sum = 0; sum <= 2 * (N - 1); sum++) {
+    for (let gx = Math.max(0, sum - (N - 1)); gx <= Math.min(N - 1, sum); gx++) {
+      const gy = sum - gx;
+      const tile = map[gy][gx];
+      const c = layerColor(tile, layer);
+      poly(ctx, tileBase(gx, gy), c ?? baseOverlayColor(tile));
+    }
+  }
+}
+function drawHover(ctx: Ctx, hover: GridPoint, tool: ToolId, zoom: number): void {
+  if (hover.gx < 0 || hover.gy < 0 || hover.gx >= N || hover.gy >= N || tool === 'pan') return;
+  poly(ctx, tileBase(hover.gx, hover.gy), null, '#ffffff', 1 / zoom);
+  if (tool === 'plant' || tool === 'waste' || tool === 'civic') {
+    const footprint: Pt[] = [
+      tileBase(hover.gx, hover.gy)[0],
+      tileBase(hover.gx + 1, hover.gy)[1],
+      tileBase(hover.gx + 1, hover.gy + 1)[2],
+      tileBase(hover.gx, hover.gy + 1)[3],
+    ];
+    poly(ctx, footprint, null, '#ffc933', 1 / zoom);
+  }
+}
+
+export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; layer: ViewLayer; }
 export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput): void {
-  const { map, cam, hover, tool, frame } = input;
+  const { map, cam, hover, tool, frame, layer } = input;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(cam.z, 0, 0, cam.z, canvas.width / 2 + cam.x, ORIGIN_Y + cam.y);
+  if (layer !== 'none') {
+    drawOverlay(ctx, map, layer);
+    drawHover(ctx, hover, tool, cam.z);
+    return;
+  }
   for (let sum = 0; sum <= 2 * (N - 1); sum++) {
     for (let gx = Math.max(0, sum - (N - 1)); gx <= Math.min(N - 1, sum); gx++) {
       const gy = sum - gx;
@@ -298,16 +375,5 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       }
     }
   }
-  if (hover.gx >= 0 && hover.gy >= 0 && hover.gx < N && hover.gy < N && tool !== 'pan') {
-    poly(ctx, tileBase(hover.gx, hover.gy), null, '#ffffff', 1 / cam.z);
-    if (tool === 'plant' || tool === 'waste' || tool === 'civic') {
-      const footprint: Pt[] = [
-        tileBase(hover.gx, hover.gy)[0],
-        tileBase(hover.gx + 1, hover.gy)[1],
-        tileBase(hover.gx + 1, hover.gy + 1)[2],
-        tileBase(hover.gx, hover.gy + 1)[3],
-      ];
-      poly(ctx, footprint, null, '#ffc933', 1 / cam.z);
-    }
-  }
+  drawHover(ctx, hover, tool, cam.z);
 }

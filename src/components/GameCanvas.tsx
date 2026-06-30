@@ -170,6 +170,10 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       const n = parseInt(k, 10);
       if (k >= '1' && k <= '9') store.setTool(TOOL_ORDER[n - 1].id as ToolId);
       else if (k === '0' && TOOL_ORDER.length >= 10) store.setTool(TOOL_ORDER[9].id as ToolId);
+      else if (k === 'l' || k === 'L') {
+        const order = ['none', 'traffic', 'underground', 'height', 'power', 'landvalue'] as const;
+        store.setLayer(order[(order.indexOf(store.layer) + 1) % order.length]);
+      }
     };
 
     cv.addEventListener('contextmenu', onContextMenu);
@@ -193,7 +197,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
         cam.y = -isoY(seenN / 2, seenN / 2) * cam.z + cv.height / 2 - ORIGIN_Y;
       }
       store.tick(now);
-      drawScene(ctx, cv, { map: store.map, cam, hover: hoverRef.current, tool: store.tool, frame });
+      drawScene(ctx, cv, { map: store.map, cam, hover: hoverRef.current, tool: store.tool, frame, layer: store.layer });
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

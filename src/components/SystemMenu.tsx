@@ -36,7 +36,7 @@ export function SystemMenu({ onClose }: { onClose: () => void }) {
       .catch((err) => setError(err instanceof Error ? err.message : 'Import failed.'));
     e.target.value = '';
   };
-  const handleNewCity = () => { if (confirm(`Start a new ${MAP_SIZES.find((s) => s.n === size)?.label ?? size + '×' + size} city? Unsaved progress will be lost.`)) { store.newCity(size); onClose(); } };
+  const handleNewCity = () => { if (confirm(`Start a new ${MAP_SIZES.find((s) => s.n === size)?.label ?? size + '×' + size} city? Unsaved progress will be lost.`)) { store.newCity(undefined, size); onClose(); } };
   return (
     <Modal title="City Files" onClose={onClose} width={400}>
       <div className="menu-row">

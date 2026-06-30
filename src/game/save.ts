@@ -9,7 +9,7 @@ const STORAGE_PREFIX = 'microopolis:save:';
 const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump','waste','civic'];
 const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
-  v: number; name?: string; ts?: number; size?: number;
+  v: number; name?: string; ts?: number; size?: number; seed?: number;
   funds: number; month: number; year: number; tax: TaxRates; ordinances?: OrdinanceId[]; deals?: DealId[];
   cells: number[]; levels: number[]; origins: Array<[number, number, number, string?]>;
 }
@@ -17,7 +17,7 @@ export interface SaveData {
 export function saveSize(save: SaveData): number {
   return save.size ?? Math.round(Math.sqrt(save.cells.length));
 }
-export interface SaveInput { map: GameMap; funds: number; month: number; year: number; tax: TaxRates; ordinances: OrdinanceState; deals: DealState; }
+export interface SaveInput { map: GameMap; seed: number; funds: number; month: number; year: number; tax: TaxRates; ordinances: OrdinanceState; deals: DealState; }
 export function encodeSave(input: SaveInput, name?: string): SaveData {
   const cells: number[] = new Array(N * N);
   const levels: number[] = new Array(N * N);
@@ -35,9 +35,9 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
         else origins.push([i, t.origin.ox, t.origin.oy]);
       }
     }
-  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, ordinances: ORDINANCE_ORDER.filter((id) => input.ordinances[id]), deals: DEAL_ORDER.filter((id) => input.deals[id]), cells, levels, origins };
+  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, seed: input.seed, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, ordinances: ORDINANCE_ORDER.filter((id) => input.ordinances[id]), deals: DEAL_ORDER.filter((id) => input.deals[id]), cells, levels, origins };
 }
-export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'map'> {
+export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'map' | 'seed'> {
   if (!save || save.cells?.length !== N * N) throw new Error('Save file is corrupt or from a different map size.');
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
