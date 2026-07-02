@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import { createCamera, focusTile, screenToTile, zoomCamera, isoY } from '../game/camera';
-import { N, ORIGIN_Y } from '../game/constants';
+import { N, ORIGIN_Y, COST } from '../game/constants';
 import { useGameStore } from '../game/context';
 import type { Camera, GridPoint, ToolId } from '../game/types';
 import { drawScene } from '../rendering/renderer';
@@ -11,11 +11,20 @@ export interface GameCanvasHandle {
   focus(gx: number, gy: number): void;
 }
 
+/** A pending "blueprint" stroke: planned tiles drawn as a ghost, committed on release. */
+type PreviewState = {
+  tool: ToolId;
+  cost: number;
+  affordable: boolean;
+  cells: { gx: number; gy: number; ok: boolean }[];
+};
+
 export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_props, ref) {
   const store = useGameStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const camRef = useRef<Camera>(createCamera());
   const hoverRef = useRef<GridPoint>({ gx: -1, gy: -1 });
+  const previewRef = useRef<PreviewState | null>(null);
 
   useImperativeHandle(ref, () => ({
     zoom(factor: number) {
@@ -46,28 +55,69 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
     cam.y = -isoY(N / 2, N / 2) * cam.z + cv.height / 2 - ORIGIN_Y;
     window.addEventListener('resize', resize);
 
-    let dragging = false;
     let panning = false;
     let lastP: { x: number; y: number } | null = null;
-    let touchMode: 'pan' | 'place' | 'zoom' | null = null;
+    let touchMode: 'pan' | 'blueprint' | 'zoom' | null = null;
     let lastDist = 0;
-    let lastPaint: { gx: number; gy: number } | null = null;
+    let strokeStart: GridPoint | null = null;
 
-    // Bresenham: fill every tile between two points so fast drags leave no gaps.
-    const paintLine = (a: GridPoint, b: GridPoint) => {
-      let x0 = a.gx, y0 = a.gy;
-      const x1 = b.gx, y1 = b.gy;
-      const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
-      const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-      let err = dx - dy;
-      for (;;) {
-        store.place(x0, y0);
-        if (x0 === x1 && y0 === y1) break;
-        const e2 = 2 * err;
-        if (e2 > -dy) { err -= dy; x0 += sx; }
-        if (e2 < dx) { err += dx; y0 += sy; }
-      }
+    const STROKE_TOOLS: ToolId[] = ['road', 'wire', 'pipe', 'R', 'C', 'I'];
+    const isStroke = (t: ToolId) => STROKE_TOOLS.includes(t);
+    const isZoneTool = (t: ToolId) => t === 'R' || t === 'C' || t === 'I';
+
+    const cellOk = (gx: number, gy: number, t: ToolId): boolean => {
+      const size = store.map.length;
+      if (gx < 0 || gy < 0 || gx >= size || gy >= size) return false;
+      const tt = store.map[gy][gx].t;
+      if (isZoneTool(t)) return tt === 'grass' || tt === 'tree';
+      return tt !== 'water'; // road / wire / pipe
     };
+
+    // L-shaped path (single 90° elbow): run the dominant axis first, then turn once.
+    const linePath = (a: GridPoint, b: GridPoint): GridPoint[] => {
+      const out: GridPoint[] = [];
+      if (Math.abs(b.gx - a.gx) >= Math.abs(b.gy - a.gy)) {
+        const sx = b.gx >= a.gx ? 1 : -1;
+        for (let x = a.gx; x !== b.gx + sx; x += sx) out.push({ gx: x, gy: a.gy });
+        const sy = b.gy >= a.gy ? 1 : -1;
+        for (let y = a.gy + sy; y !== b.gy + sy; y += sy) out.push({ gx: b.gx, gy: y });
+      } else {
+        const sy = b.gy >= a.gy ? 1 : -1;
+        for (let y = a.gy; y !== b.gy + sy; y += sy) out.push({ gx: a.gx, gy: y });
+        const sx = b.gx >= a.gx ? 1 : -1;
+        for (let x = a.gx + sx; x !== b.gx + sx; x += sx) out.push({ gx: x, gy: b.gy });
+      }
+      return out;
+    };
+    const rectPath = (a: GridPoint, b: GridPoint): GridPoint[] => {
+      const out: GridPoint[] = [];
+      const x0 = Math.min(a.gx, b.gx), x1 = Math.max(a.gx, b.gx);
+      const y0 = Math.min(a.gy, b.gy), y1 = Math.max(a.gy, b.gy);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push({ gx: x, gy: y });
+      return out;
+    };
+    const buildPreview = (end: GridPoint) => {
+      if (!strokeStart) { previewRef.current = null; return; }
+      const t = store.tool;
+      const cells = isZoneTool(t) ? rectPath(strokeStart, end) : linePath(strokeStart, end);
+      const cost = cells.length * (COST[t as keyof typeof COST] ?? 0);
+      previewRef.current = {
+        tool: t,
+        cost,
+        affordable: cost <= store.funds,
+        cells: cells.map((c) => ({ gx: c.gx, gy: c.gy, ok: cellOk(c.gx, c.gy, t) })),
+      };
+    };
+    const commitPreview = () => {
+      const pv = previewRef.current;
+      previewRef.current = null;
+      strokeStart = null;
+      if (!pv) return;
+      store.beginStroke();
+      for (const c of pv.cells) store.place(c.gx, c.gy);
+      store.endStroke();
+    };
+    const cancelPreview = () => { previewRef.current = null; strokeStart = null; };
 
     const pos = (e: MouseEvent | Touch) => {
       const r = cv.getBoundingClientRect();
@@ -78,38 +128,26 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     };
 
-    const onContextMenu = (e: Event) => e.preventDefault();
+    const onContextMenu = (e: Event) => { e.preventDefault(); cancelPreview(); };
     const onMouseDown = (e: MouseEvent) => {
       const p = pos(e);
-      if (e.button === 2 || e.button === 1 || store.tool === 'pan') {
-        panning = true; lastP = p; return;
-      }
-      dragging = true;
-      store.beginStroke();
-      const start = screenToTile(p.x, p.y, cam, cv.width);
-      store.place(start.gx, start.gy);
-      lastPaint = start;
+      if (e.button === 2 || e.button === 1 || store.tool === 'pan') { panning = true; lastP = p; return; }
+      if (e.button !== 0) return;
+      const tile = screenToTile(p.x, p.y, cam, cv.width);
+      hoverRef.current = tile;
+      if (isStroke(store.tool)) { strokeStart = tile; buildPreview(tile); }
+      else { store.place(tile.gx, tile.gy); } // select inspects; park/plant/pump = single click
     };
-    const onMouseUp = () => {
-      if (dragging) store.endStroke();
-      dragging = false;
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 2 || e.button === 1) { panning = false; return; }
+      if (strokeStart) commitPreview();
       panning = false;
-      lastPaint = null;
     };
     const onMouseMove = (e: MouseEvent) => {
       const p = pos(e);
-      if (panning && lastP) {
-        cam.x += p.x - lastP.x;
-        cam.y += p.y - lastP.y;
-        lastP = p;
-        return;
-      }
+      if (panning && lastP) { cam.x += p.x - lastP.x; cam.y += p.y - lastP.y; lastP = p; return; }
       hoverRef.current = screenToTile(p.x, p.y, cam, cv.width);
-      if (dragging && store.tool !== 'select') {
-        if (lastPaint) paintLine(lastPaint, hoverRef.current);
-        else store.place(hoverRef.current.gx, hoverRef.current.gy);
-        lastPaint = hoverRef.current;
-      }
+      if (strokeStart) buildPreview(hoverRef.current);
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -118,17 +156,13 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
 
     const onTouchStart = (e: TouchEvent) => {
       e.preventDefault();
-      if (e.touches.length === 2) { touchMode = 'zoom'; lastDist = tDist(e); return; }
+      if (e.touches.length === 2) { touchMode = 'zoom'; lastDist = tDist(e); cancelPreview(); return; }
       const p = pos(e.touches[0]);
+      const tile = screenToTile(p.x, p.y, cam, cv.width);
+      hoverRef.current = tile;
       if (store.tool === 'pan') { touchMode = 'pan'; lastP = p; }
-      else {
-        touchMode = 'place';
-        store.beginStroke();
-        const tilePos = screenToTile(p.x, p.y, cam, cv.width);
-        hoverRef.current = tilePos;
-        store.place(tilePos.gx, tilePos.gy);
-        lastPaint = tilePos;
-      }
+      else if (isStroke(store.tool)) { touchMode = 'blueprint'; strokeStart = tile; buildPreview(tile); }
+      else { touchMode = null; store.place(tile.gx, tile.gy); }
     };
     const onTouchMove = (e: TouchEvent) => {
       e.preventDefault();
@@ -139,27 +173,17 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
         return;
       }
       const p = pos(e.touches[0]);
-      if (touchMode === 'pan' && lastP) {
-        cam.x += p.x - lastP.x;
-        cam.y += p.y - lastP.y;
-        lastP = p;
-      } else if (touchMode === 'place') {
-        hoverRef.current = screenToTile(p.x, p.y, cam, cv.width);
-        if (store.tool !== 'select') {
-          if (lastPaint) paintLine(lastPaint, hoverRef.current);
-          else store.place(hoverRef.current.gx, hoverRef.current.gy);
-          lastPaint = hoverRef.current;
-        }
-      }
+      if (touchMode === 'pan' && lastP) { cam.x += p.x - lastP.x; cam.y += p.y - lastP.y; lastP = p; }
+      else if (touchMode === 'blueprint') { hoverRef.current = screenToTile(p.x, p.y, cam, cv.width); buildPreview(hoverRef.current); }
     };
     const onTouchEnd = () => {
-      if (touchMode === 'place') store.endStroke();
+      if (touchMode === 'blueprint') commitPreview();
       touchMode = null;
-      lastPaint = null;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key;
+      if (k === 'Escape') cancelPreview();
       if (k === 'ArrowLeft') cam.x += 40;
       if (k === 'ArrowRight') cam.x -= 40;
       if (k === 'ArrowUp') cam.y += 40;
@@ -197,7 +221,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
         cam.y = -isoY(seenN / 2, seenN / 2) * cam.z + cv.height / 2 - ORIGIN_Y;
       }
       store.tick(now);
-      drawScene(ctx, cv, { map: store.map, cam, hover: hoverRef.current, tool: store.tool, frame, layer: store.layer });
+      drawScene(ctx, cv, { map: store.map, cam, hover: hoverRef.current, tool: store.tool, frame, layer: store.layer, preview: previewRef.current });
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

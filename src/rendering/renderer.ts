@@ -342,9 +342,34 @@ function drawHover(ctx: Ctx, hover: GridPoint, tool: ToolId, zoom: number): void
   }
 }
 
-export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; layer: ViewLayer; }
+function drawPreview(ctx: Ctx, preview: PreviewInput | null | undefined, zoom: number): void {
+  if (!preview || preview.cells.length === 0) return;
+  for (const c of preview.cells) {
+    let fill: string;
+    if (!c.ok) fill = 'rgba(222,70,60,0.5)';           // blocked cell — red overrides
+    else if (preview.tool === 'R') fill = 'rgba(70,200,100,0.5)';
+    else if (preview.tool === 'C') fill = 'rgba(80,150,235,0.5)';
+    else if (preview.tool === 'I') fill = 'rgba(232,205,72,0.55)';
+    else fill = 'rgba(90,225,130,0.55)';                // road / wire / pipe — valid green
+    poly(ctx, tileBase(c.gx, c.gy), fill, 'rgba(255,255,255,0.4)', 0.6 / zoom);
+  }
+  const last = preview.cells[preview.cells.length - 1];
+  const fx = isoX(last.gx + 0.5, last.gy + 0.5);
+  const fy = isoY(last.gx + 0.5, last.gy + 0.5);
+  const label = '§' + preview.cost.toLocaleString('en-US');
+  ctx.font = `bold ${13 / zoom}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3 / zoom;
+  ctx.strokeStyle = 'rgba(0,0,0,0.78)';
+  ctx.strokeText(label, fx, fy - 16 / zoom);
+  ctx.fillStyle = preview.affordable ? '#eaffea' : '#ff6b6b'; // affordability = cost color
+  ctx.fillText(label, fx, fy - 16 / zoom);
+  ctx.textAlign = 'left';
+}
+export interface PreviewInput { tool: ToolId; cost: number; affordable: boolean; cells: { gx: number; gy: number; ok: boolean }[]; }
+export interface SceneInput { map: GameMap; cam: Camera; hover: GridPoint; tool: ToolId; frame: number; layer: ViewLayer; preview?: PreviewInput | null; }
 export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput): void {
-  const { map, cam, hover, tool, frame, layer } = input;
+  const { map, cam, hover, tool, frame, layer, preview } = input;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(cam.z, 0, 0, cam.z, canvas.width / 2 + cam.x, ORIGIN_Y + cam.y);
@@ -375,5 +400,6 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       }
     }
   }
+  drawPreview(ctx, preview, cam.z);
   drawHover(ctx, hover, tool, cam.z);
 }
