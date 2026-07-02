@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
-import { createCamera, focusTile, screenToTile, zoomCamera, isoY } from '../game/camera';
+import { createCamera, focusTile, pickTile, screenToTile, zoomCamera, isoY } from '../game/camera';
 import { N, ORIGIN_Y, COST } from '../game/constants';
 import { useGameStore } from '../game/context';
 import type { Camera, GridPoint, ToolId } from '../game/types';
@@ -61,17 +61,21 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
     let lastDist = 0;
     let strokeStart: GridPoint | null = null;
 
-    const STROKE_TOOLS: ToolId[] = ['road', 'wire', 'pipe', 'R', 'C', 'I'];
+    const STROKE_TOOLS: ToolId[] = ['road', 'wire', 'pipe', 'subway', 'R', 'C', 'I'];
     const isStroke = (t: ToolId) => STROKE_TOOLS.includes(t);
     const isZoneTool = (t: ToolId) => t === 'R' || t === 'C' || t === 'I';
 
     const cellOk = (gx: number, gy: number, t: ToolId): boolean => {
       const size = store.map.length;
       if (gx < 0 || gy < 0 || gx >= size || gy >= size) return false;
-      const tt = store.map[gy][gx].t;
-      if (isZoneTool(t)) return tt === 'grass' || tt === 'tree';
-      return tt !== 'water'; // road / wire / pipe
+      const c = store.map[gy][gx];
+      if (isZoneTool(t)) return c.t === 'grass' || c.t === 'tree';
+      if (t === 'pipe' || t === 'subway') return c.t !== 'water' && (c.under === 'none' || c.under === t);
+      return c.t !== 'water'; // road / wire
     };
+    // Terrain is drawn with elevation; picking must account for it on the surface view only.
+    const pick = (x: number, y: number) =>
+      store.layer === 'none' ? pickTile(store.map, x, y, cam, cv.width) : screenToTile(x, y, cam, cv.width);
 
     // L-shaped path (single 90° elbow): run the dominant axis first, then turn once.
     const linePath = (a: GridPoint, b: GridPoint): GridPoint[] => {
@@ -133,7 +137,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       const p = pos(e);
       if (e.button === 2 || e.button === 1 || store.tool === 'pan') { panning = true; lastP = p; return; }
       if (e.button !== 0) return;
-      const tile = screenToTile(p.x, p.y, cam, cv.width);
+      const tile = pick(p.x, p.y);
       hoverRef.current = tile;
       if (isStroke(store.tool)) { strokeStart = tile; buildPreview(tile); }
       else { store.place(tile.gx, tile.gy); } // select inspects; park/plant/pump = single click
@@ -146,7 +150,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
     const onMouseMove = (e: MouseEvent) => {
       const p = pos(e);
       if (panning && lastP) { cam.x += p.x - lastP.x; cam.y += p.y - lastP.y; lastP = p; return; }
-      hoverRef.current = screenToTile(p.x, p.y, cam, cv.width);
+      hoverRef.current = pick(p.x, p.y);
       if (strokeStart) buildPreview(hoverRef.current);
     };
     const onWheel = (e: WheelEvent) => {
@@ -158,7 +162,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       e.preventDefault();
       if (e.touches.length === 2) { touchMode = 'zoom'; lastDist = tDist(e); cancelPreview(); return; }
       const p = pos(e.touches[0]);
-      const tile = screenToTile(p.x, p.y, cam, cv.width);
+      const tile = pick(p.x, p.y);
       hoverRef.current = tile;
       if (store.tool === 'pan') { touchMode = 'pan'; lastP = p; }
       else if (isStroke(store.tool)) { touchMode = 'blueprint'; strokeStart = tile; buildPreview(tile); }
@@ -174,7 +178,7 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       }
       const p = pos(e.touches[0]);
       if (touchMode === 'pan' && lastP) { cam.x += p.x - lastP.x; cam.y += p.y - lastP.y; lastP = p; }
-      else if (touchMode === 'blueprint') { hoverRef.current = screenToTile(p.x, p.y, cam, cv.width); buildPreview(hoverRef.current); }
+      else if (touchMode === 'blueprint') { hoverRef.current = pick(p.x, p.y); buildPreview(hoverRef.current); }
     };
     const onTouchEnd = () => {
       if (touchMode === 'blueprint') commitPreview();

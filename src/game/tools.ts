@@ -26,11 +26,28 @@ function placeFacility(map: GameMap, kind: 'plant' | 'waste' | 'civic', id: stri
   return { ok: true, cost, changedMap: true };
 }
 
-export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId | CivicId): PlaceOutcome {
+export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId | CivicId, underground = false): PlaceOutcome {
   const tile = tileAt(map, gx, gy);
   if (!tile) return NOOP;
   if (tool === 'select' || tool === 'pan') return NOOP;
+  if (tool === 'pipe' || tool === 'subway') {
+    if (tile.t === 'water') return { ok: false, reason: 'Cannot dig under the lake' };
+    if (tile.under === tool) return NOOP;
+    if (tile.under !== 'none') return { ok: false, reason: 'Underground space occupied' };
+    tile.under = tool;
+    return { ok: true, cost: COST[tool], changedMap: true };
+  }
+  if (tool === 'station') {
+    if (tile.t !== 'grass' && tile.t !== 'tree') return NOOP;
+    tile.t = 'station'; tile.lvl = 0; tile.origin = { ox: gx, oy: gy };
+    return { ok: true, cost: COST.station, changedMap: true };
+  }
   if (tool === 'bulldoze') {
+    if (underground) {
+      if (tile.under === 'none') return NOOP;
+      tile.under = 'none';
+      return { ok: true, cost: COST.bulldoze, changedMap: true };
+    }
     if (tile.t === 'grass' || tile.t === 'water') return NOOP;
     if ((tile.t === 'plant' || tile.t === 'waste' || tile.t === 'civic') && tile.origin) {
       const { ox, oy } = tile.origin;
@@ -61,7 +78,7 @@ export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, bu
     tile.t = 'pump'; tile.lvl = 0; tile.origin = { ox: gx, oy: gy };
     return { ok: true, cost: COST.pump, changedMap: true };
   }
-  const clearable = tile.t === 'grass' || (tile.t === 'tree' && (tool === 'road' || tool === 'wire' || tool === 'pipe'));
+  const clearable = tile.t === 'grass' || (tile.t === 'tree' && (tool === 'road' || tool === 'wire'));
   if (!clearable) return NOOP;
   tile.t = tool; tile.lvl = 0; tile.origin = null;
   return { ok: true, cost: COST[tool], changedMap: true };

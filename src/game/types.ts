@@ -1,5 +1,7 @@
 export interface Tile {
   t: TileType;
+  /** Underground layer at this cell (independent Z from the surface). */
+  under: UnderType;
   lvl: number;
   powered: boolean;
   watered: boolean;
@@ -20,11 +22,12 @@ export interface Tile {
 export type PlantId =
   | 'coal' | 'oil' | 'gas' | 'nuclear' | 'wind' | 'solar' | 'microwave' | 'fusion';
 export type TileType =
-  | 'grass' | 'tree' | 'water' | 'road' | 'wire' | 'pipe' | 'pump'
+  | 'grass' | 'tree' | 'water' | 'road' | 'wire' | 'pump' | 'station'
   | 'park' | 'plant' | 'waste' | 'civic' | 'R' | 'C' | 'I';
+export type UnderType = 'none' | 'pipe' | 'subway';
 export type ZoneType = 'R' | 'C' | 'I';
 export type ToolId =
-  | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire' | 'pipe' | 'pump'
+  | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire' | 'pipe' | 'pump' | 'subway' | 'station'
   | 'R' | 'C' | 'I' | 'plant' | 'waste' | 'civic' | 'park';
 export type PricedTool = Exclude<ToolId, 'select' | 'pan'>;
 export type WasteId = 'landfill' | 'incinerator' | 'recycling';
@@ -42,7 +45,7 @@ export interface Camera { x: number; y: number; z: number; }
 export interface GridPoint { gx: number; gy: number; }
 export interface BudgetReport {
   income: { R: number; C: number; I: number; total: number };
-  expense: { roads: number; wires: number; pipes: number; parks: number; plants: number; pumps: number; waste: number; civic: number; ordinances: number; neighbors: number; total: number };
+  expense: { roads: number; wires: number; pipes: number; subway: number; stations: number; parks: number; plants: number; pumps: number; waste: number; civic: number; ordinances: number; neighbors: number; total: number };
   net: number;
   funds: number;
   taxRates: TaxRates;

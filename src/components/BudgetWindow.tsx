@@ -36,6 +36,8 @@ export function BudgetWindow({ onClose }: { onClose: () => void }) {
         <tr><td colSpan={3}>Roads</td><td className="budget-amt neg">{fmt(report.expense.roads)}</td></tr>
         <tr><td colSpan={3}>Power lines</td><td className="budget-amt neg">{fmt(report.expense.wires)}</td></tr>
         <tr><td colSpan={3}>Water pipes</td><td className="budget-amt neg">{fmt(report.expense.pipes)}</td></tr>
+        <tr><td colSpan={3}>Subway lines</td><td className="budget-amt neg">{fmt(report.expense.subway)}</td></tr>
+        <tr><td colSpan={3}>Subway stations</td><td className="budget-amt neg">{fmt(report.expense.stations)}</td></tr>
         <tr><td colSpan={3}>Parks</td><td className="budget-amt neg">{fmt(report.expense.parks)}</td></tr>
         <tr><td colSpan={3}>Power plants</td><td className="budget-amt neg">{fmt(report.expense.plants)}</td></tr>
         <tr><td colSpan={3}>Water pumps</td><td className="budget-amt neg">{fmt(report.expense.pumps)}</td></tr>

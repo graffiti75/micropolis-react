@@ -3,7 +3,7 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0, height: 0.5, traffic: 0 };
+  return { t: 'grass', under: 'none', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0, height: 0.5, traffic: 0 };
 }
 export function createMap(seed = 1337): GameMap {
   const map: GameMap = [];
@@ -56,13 +56,18 @@ export function isZone(t: TileType): t is 'R' | 'C' | 'I' {
 }
 export function conductsPower(tile: Tile): boolean {
   switch (tile.t) {
-    case 'road': case 'wire': case 'park': case 'plant': case 'civic':
+    case 'road': case 'wire': case 'park': case 'plant': case 'civic': case 'station':
     case 'R': case 'C': case 'I': return true;
     default: return false;
   }
 }
 export function conductsWater(tile: Tile): boolean {
-  return tile.t === 'pipe' || tile.t === 'pump';
+  return tile.under === 'pipe' || tile.t === 'pump';
+}
+/** Quantized terrain level 0..3 used for relief rendering + picking. */
+export function elevLevel(tile: Tile): number {
+  if (tile.t === 'water') return 0;
+  return Math.max(0, Math.min(3, Math.floor(tile.height * 4.2)));
 }
 export function adjacentToWater(map: GameMap, x: number, y: number): boolean {
   return (
@@ -82,7 +87,7 @@ export function wateredNear(map: GameMap, x: number, y: number): boolean {
   for (let dy = -2; dy <= 2; dy++)
     for (let dx = -2; dx <= 2; dx++) {
       const t = tileAt(map, x + dx, y + dy);
-      if (t && (t.t === 'pipe' || t.t === 'pump') && t.watered) return true;
+      if (t && (t.under === 'pipe' || t.t === 'pump') && t.watered) return true;
     }
   return false;
 }

@@ -4,14 +4,16 @@ import type { GameMap } from './grid';
 import type { TaxRates, TileType, PlantId, WasteId, CivicId, OrdinanceId, DealId } from './types';
 import { ORDINANCE_ORDER, defaultOrdinances, type OrdinanceState } from './ordinances';
 import { DEAL_ORDER, defaultDeals, type DealState } from './neighbors';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const STORAGE_PREFIX = 'microopolis:save:';
-const TYPE_CODES: TileType[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump','waste','civic'];
-const CODE_OF = new Map<TileType, number>(TYPE_CODES.map((t, i) => [t, i]));
+// NOTE: index 10 was surface 'pipe' in saves v<=3; kept for migration (pipes now live underground).
+const TYPE_CODES: (TileType | 'pipe')[] = ['grass','tree','water','road','wire','park','plant','R','C','I','pipe','pump','waste','civic','station'];
+const UNDER_CODES = ['none','pipe','subway'] as const;
+const CODE_OF = new Map<TileType | 'pipe', number>(TYPE_CODES.map((t, i) => [t, i]));
 export interface SaveData {
   v: number; name?: string; ts?: number; size?: number; seed?: number;
   funds: number; month: number; year: number; tax: TaxRates; ordinances?: OrdinanceId[]; deals?: DealId[];
-  cells: number[]; levels: number[]; origins: Array<[number, number, number, string?]>;
+  cells: number[]; levels: number[]; under?: number[]; origins: Array<[number, number, number, string?]>;
 }
 /** Map dimension a save was made at (older saves infer it from cell count). */
 export function saveSize(save: SaveData): number {
@@ -21,6 +23,7 @@ export interface SaveInput { map: GameMap; seed: number; funds: number; month: n
 export function encodeSave(input: SaveInput, name?: string): SaveData {
   const cells: number[] = new Array(N * N);
   const levels: number[] = new Array(N * N);
+  const under: number[] = new Array(N * N);
   const origins: Array<[number, number, number, string?]> = [];
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -28,6 +31,7 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
       const t = input.map[y][x];
       cells[i] = CODE_OF.get(t.t) ?? 0;
       levels[i] = t.lvl;
+      under[i] = t.under === 'pipe' ? 1 : t.under === 'subway' ? 2 : 0;
       if (t.origin) {
         if (t.t === 'plant') origins.push([i, t.origin.ox, t.origin.oy, t.plantId ?? 'coal']);
         else if (t.t === 'waste') origins.push([i, t.origin.ox, t.origin.oy, t.wasteId ?? 'landfill']);
@@ -35,7 +39,7 @@ export function encodeSave(input: SaveInput, name?: string): SaveData {
         else origins.push([i, t.origin.ox, t.origin.oy]);
       }
     }
-  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, seed: input.seed, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, ordinances: ORDINANCE_ORDER.filter((id) => input.ordinances[id]), deals: DEAL_ORDER.filter((id) => input.deals[id]), cells, levels, origins };
+  return { v: SAVE_VERSION, name, ts: Date.now(), size: N, seed: input.seed, funds: input.funds, month: input.month, year: input.year, tax: { ...input.tax }, ordinances: ORDINANCE_ORDER.filter((id) => input.ordinances[id]), deals: DEAL_ORDER.filter((id) => input.deals[id]), cells, levels, under, origins };
 }
 export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'map' | 'seed'> {
   if (!save || save.cells?.length !== N * N) throw new Error('Save file is corrupt or from a different map size.');
@@ -43,7 +47,10 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
     for (let x = 0; x < N; x++) {
       const i = y * N + x;
       const t = map[y][x];
-      t.t = TYPE_CODES[save.cells[i]] ?? 'grass';
+      const decoded = TYPE_CODES[save.cells[i]] ?? 'grass';
+      t.under = UNDER_CODES[save.under?.[i] ?? 0] ?? 'none';
+      if (decoded === 'pipe') { t.t = 'grass'; t.under = 'pipe'; } // migrate v<=3 surface pipes underground
+      else t.t = decoded;
       t.lvl = save.levels[i] ?? 0;
       t.origin = null; t.powered = false; t.watered = false; t.plantId = null; t.wasteId = null; t.civicId = null; t.value = 0; t.services = 0; t.noise = tileNoise(x, y);
     }
@@ -63,7 +70,7 @@ export function decodeSaveInto(map: GameMap, save: SaveData): Omit<SaveInput, 'm
   for (const id of save.ordinances ?? []) if (id in ordinances) ordinances[id] = true;
   const deals = defaultDeals();
   for (const id of save.deals ?? []) if (id in deals) deals[id] = true;
-  return { funds: save.funds ?? 0, month: save.month ?? 0, year: save.year ?? 2000, tax: save.tax ?? { R: 9, C: 9, I: 9 }, ordinances, deals };
+  return { funds: save.funds ?? 0, month: save.month ?? 0, year: save.year ?? 1900, tax: save.tax ?? { R: 9, C: 9, I: 9 }, ordinances, deals };
 }
 export interface SaveSlot { key: string; name: string; ts: number; year: number; funds: number; }
 export function listSaves(): SaveSlot[] {

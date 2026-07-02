@@ -20,7 +20,7 @@ export class GameStore {
   pop = 0;
   jobs = 0;
   month = 0;
-  year = 2000;
+  year = 1900;
   demand: Demand = { R: 0.4, C: 0, I: 0 };
   taxRates: TaxRates = defaultTaxRates();
   ordinances: OrdinanceState = defaultOrdinances();
@@ -90,6 +90,9 @@ export class GameStore {
   setTool(tool: ToolId): void {
     this.tool = tool;
     if (tool !== 'select') this.inspected = null;
+    // Pipes & subway live on the Z-axis below the surface: editing them always shows the underground view.
+    if (tool === 'pipe' || tool === 'subway') this.layer = 'underground';
+    else if (tool !== 'select' && tool !== 'pan' && tool !== 'bulldoze' && this.layer === 'underground') this.layer = 'none';
     this.notify();
   }
   setSpeed(speed: SpeedSetting): void { this.speed = speed; this.notify(); }
@@ -179,7 +182,7 @@ export class GameStore {
       : this.tool === 'waste' ? this.selectedWaste
       : this.tool === 'civic' ? this.selectedCivic
       : undefined;
-    const result = applyTool(this.map, this.tool, gx, gy, buildId);
+    const result = applyTool(this.map, this.tool, gx, gy, buildId, this.layer === 'underground');
     if (!result.ok) { if (result.reason && !this.inStroke) this.showToast(result.reason); return; }
     if (!result.changedMap) return;
     this.funds -= result.cost;
@@ -187,6 +190,7 @@ export class GameStore {
     if (this.tool === 'plant') this.news.push(`New ${PLANTS[this.selectedPlant].name} plant comes online …`);
     else if (this.tool === 'waste') this.news.push(`New ${WASTEWORKS[this.selectedWaste].name} opens … not in my backyard …`);
     else if (this.tool === 'civic') this.news.push(`New ${CIVICS[this.selectedCivic].name} now serving the city …`);
+    else if (this.tool === 'station') this.news.push('Subway station opens … mind the gap …');
     else if (this.tool === 'pump') this.news.push('New water pump starts drawing from the lake … fish unimpressed …');
     if (this.inStroke) {
       this.strokeChanged = true;
@@ -237,7 +241,7 @@ export class GameStore {
     this.rebuildMap(seed);
     this.funds = STARTING_FUNDS;
     this.month = 0;
-    this.year = 2000;
+    this.year = 1900;
     this.taxRates = defaultTaxRates();
     this.ordinances = defaultOrdinances();
     this.deals = defaultDeals();

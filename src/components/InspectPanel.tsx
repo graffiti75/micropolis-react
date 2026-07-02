@@ -7,7 +7,7 @@ import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from '../game/civics';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
-  pipe: 'Water Pipe', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
+  station: 'Subway Station', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
   I: 'Industrial Zone', plant: 'Power Plant', waste: 'Waste Facility', civic: 'Civic Building', park: 'Park',
 };
 const SERVICE_LABELS: Array<[number, string]> = [[S_POLICE, 'Police'], [S_FIRE, 'Fire'], [S_HEALTH, 'Health'], [S_EDU, 'Education']];
@@ -26,6 +26,8 @@ export function InspectPanel() {
       <h4>{NAMES[tile.t] ?? tile.t}</h4>
       <div>
         Tile {point.gx}, {point.gy}
+        {tile.under !== 'none' && (<><br />Underground: {tile.under === 'pipe' ? (tile.watered ? ok('Water pipe (supplied)') : bad('Water pipe (dry)')) : 'Subway tunnel'}</>)}
+        {tile.t === 'station' && (<><br />Serves nearby roads when linked by subway to another station<br />Maintenance: §8/mo</>)}
         {isZone(tile.t) && (
           <>
             <br />Density: {tile.lvl ? '▮'.repeat(tile.lvl) : 'undeveloped'}
@@ -77,7 +79,6 @@ export function InspectPanel() {
             <br />Maintenance: §30/mo
           </>
         )}
-        {tile.t === 'pipe' && (<><br />Carries water: {tile.watered ? ok('yes') : bad('no supply')}<br />Maintenance: §0.05/mo</>)}
         {tile.t === 'road' && <><br />Maintenance: §0.20/mo</>}
         {tile.t === 'wire' && <><br />Maintenance: §0.05/mo</>}
         {tile.t === 'park' && <><br />Boosts nearby growth.<br />Maintenance: §3/mo</>}

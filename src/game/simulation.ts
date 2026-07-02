@@ -7,6 +7,7 @@ import { ZERO_EFFECTS, type OrdEffects } from './ordinances';
 import { ZERO_NEIGHBOR, type NeighborEffects } from './neighbors';
 import { recomputePower } from './power';
 import { recomputeWater } from './water';
+import { applyTransitRelief } from './transit';
 import type { BudgetReport, Demand, TaxRates, ZoneType } from './types';
 export interface Census { pop: number; cJobs: number; iJobs: number; jobs: number; plants: number; }
 export interface WasteReport { generated: number; capacity: number; ok: boolean; }
@@ -127,13 +128,15 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
     }
 }
 export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordinanceCost = 0, neighborCost = 0): BudgetReport {
-  let roads = 0, wires = 0, pipes = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0, civicMaint = 0;
+  let roads = 0, wires = 0, pipes = 0, subway = 0, stations = 0, parks = 0, pumps = 0, plantMaint = 0, wasteMaint = 0, civicMaint = 0;
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = map[y][x];
+      if (t.under === 'pipe') pipes++;
+      else if (t.under === 'subway') subway++;
       if (t.t === 'road') roads++;
       else if (t.t === 'wire') wires++;
-      else if (t.t === 'pipe') pipes++;
+      else if (t.t === 'station') stations++;
       else if (t.t === 'park') parks++;
       else if (t.t === 'pump') pumps++;
       else if (t.t === 'plant' && t.origin?.ox === x && t.origin?.oy === y) plantMaint += PLANTS[t.plantId ?? 'coal'].maint;
@@ -151,6 +154,8 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordin
     roads: Math.round(roads * MAINTENANCE.road),
     wires: Math.round(wires * MAINTENANCE.wire),
     pipes: Math.round(pipes * MAINTENANCE.pipe),
+    subway: Math.round(subway * MAINTENANCE.subway),
+    stations: Math.round(stations * MAINTENANCE.station),
     parks: Math.round(parks * MAINTENANCE.park),
     plants: Math.round(plantMaint),
     pumps: Math.round(pumps * MAINTENANCE.pump),
@@ -160,7 +165,7 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordin
     neighbors: Math.round(neighborCost),
     total: 0,
   };
-  expense.total = expense.roads + expense.wires + expense.pipes + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic + expense.ordinances + expense.neighbors;
+  expense.total = expense.roads + expense.wires + expense.pipes + expense.subway + expense.stations + expense.parks + expense.plants + expense.pumps + expense.waste + expense.civic + expense.ordinances + expense.neighbors;
   return { income, expense, net: income.total - expense.total, funds: 0, taxRates: { ...tax } };
 }
 // Lightweight traffic heatmap: a road's load tracks built-up activity around it.
@@ -177,6 +182,7 @@ export function computeTraffic(map: GameMap): void {
         }
       t.traffic = clamp(load / 55, 0, 1);
     }
+  applyTransitRelief(map);
 }
 export function simulateMonth(map: GameMap, tax: TaxRates, eff: OrdEffects = ZERO_EFFECTS, ordinanceCost = 0, nb: NeighborEffects = ZERO_NEIGHBOR): MonthResult {
   recomputePower(map, 1 + eff.powerBoost, nb.powerFlat);

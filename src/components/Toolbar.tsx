@@ -4,6 +4,7 @@ import { PLANTS, PLANT_ORDER } from '../game/plants';
 import { WASTEWORKS, WASTE_ORDER } from '../game/wasteworks';
 import { CIVICS, CIVIC_ORDER } from '../game/civics';
 import { Minimap } from './Minimap';
+import { SUBWAY_YEAR } from '../game/constants';
 interface ToolDef { id: ToolId; icon: string; label: string; cost: string; }
 // First ten drive the 1–9 / 0 number-key shortcuts (see GameCanvas).
 export const TOOL_ORDER: ToolDef[] = [
@@ -36,6 +37,22 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
         Water Pump
         <span className="cost">§800</span>
       </div>
+      <div className="tool-sep">Transit</div>
+      {(['subway', 'station'] as const).map((id) => {
+        const locked = hud.year < SUBWAY_YEAR;
+        return (
+          <div
+            key={id}
+            className={`tool ${hud.tool === id ? 'active' : ''} ${locked ? 'locked' : ''}`}
+            title={locked ? `Unlocks in ${SUBWAY_YEAR}` : id === 'subway' ? 'Underground rail — dig lines below anything but the lake' : 'Surface station — link two by subway to relieve road traffic'}
+            onClick={() => { if (!locked) store.setTool(id); }}
+          >
+            <span className="ico">{id === 'subway' ? '🚇' : '🚉'}</span>
+            {id === 'subway' ? 'Subway Line' : 'Subway Station'}
+            <span className="cost">{locked ? `🔒 ${SUBWAY_YEAR}` : id === 'subway' ? '§25' : '§500'}</span>
+          </div>
+        );
+      })}
       <div className="tool-sep">Power Plants</div>
       {PLANT_ORDER.map((id) => {
         const p = PLANTS[id];
