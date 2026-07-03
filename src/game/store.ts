@@ -29,6 +29,7 @@ export class GameStore {
   speed: SpeedSetting = 1;
   tool: ToolId = 'select';
   layer: ViewLayer = 'none';
+  godMode = false;
   selectedPlant: PlantId = 'coal';
   selectedWaste: WasteId = 'landfill';
   selectedCivic: CivicId = 'police';
@@ -69,6 +70,7 @@ export class GameStore {
       ordinances: { ...this.ordinances },
       deals: { ...this.deals },
       layer: this.layer,
+      godMode: this.godMode,
       monthlyNet: this.monthlyNet, inspected: this.inspected, mapVersion: this.mapVersion, toast: this.toast,
     };
   }
@@ -98,6 +100,11 @@ export class GameStore {
   setSpeed(speed: SpeedSetting): void { this.speed = speed; this.notify(); }
   togglePause(): void { this.setSpeed(this.speed === 0 ? 1 : 0); }
   setLayer(layer: ViewLayer): void { this.layer = layer; this.notify(); }
+  toggleGodMode(): void {
+    this.godMode = !this.godMode;
+    this.news.push(this.godMode ? 'GOD MODE: every technology unlocked … physics files a complaint …' : 'God mode off … timeline restored …');
+    this.notify();
+  }
 
   setPlant(id: PlantId): void {
     if (PLANTS[id].year > this.year) {

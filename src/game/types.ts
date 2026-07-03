@@ -52,7 +52,7 @@ export interface BudgetReport {
 }
 export interface HudSnapshot {
   funds: number; pop: number; jobs: number; month: number; year: number;
-  demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId;
+  demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId; godMode: boolean;
   selectedPlant: PlantId; selectedWaste: WasteId; selectedCivic: CivicId;
   ordinances: Record<OrdinanceId, boolean>;
   deals: Record<DealId, boolean>;

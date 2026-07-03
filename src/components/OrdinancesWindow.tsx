@@ -19,7 +19,7 @@ export function OrdinancesWindow({ onClose }: { onClose: () => void }) {
       <ul className="ord-list">
         {ORDINANCE_ORDER.map((id) => {
           const d = ORDINANCES[id];
-          const locked = d.year > hud.year;
+          const locked = !hud.godMode && d.year > hud.year;
           const on = hud.ordinances[id];
           const c = Math.round(d.costBase + d.costPerPop * hud.pop);
           return (

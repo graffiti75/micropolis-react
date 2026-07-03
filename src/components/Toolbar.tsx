@@ -37,9 +37,18 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
         Water Pump
         <span className="cost">§800</span>
       </div>
+      <div
+        className={`tool god ${hud.godMode ? 'active' : ''}`}
+        title="God Mode — unlock every unit regardless of year (toggle again to restore the timeline)"
+        onClick={() => store.toggleGodMode()}
+      >
+        <span className="ico">{hud.godMode ? '🔓' : '🔒'}</span>
+        God Mode
+        <span className="cost">{hud.godMode ? 'ON' : 'off'}</span>
+      </div>
       <div className="tool-sep">Transit</div>
       {(['subway', 'station'] as const).map((id) => {
-        const locked = hud.year < SUBWAY_YEAR;
+        const locked = !hud.godMode && hud.year < SUBWAY_YEAR;
         return (
           <div
             key={id}
@@ -56,7 +65,7 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
       <div className="tool-sep">Power Plants</div>
       {PLANT_ORDER.map((id) => {
         const p = PLANTS[id];
-        const locked = p.year > hud.year;
+        const locked = !hud.godMode && p.year > hud.year;
         const active = hud.tool === 'plant' && hud.selectedPlant === id;
         return (
           <div
@@ -74,7 +83,7 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
       <div className="tool-sep">Waste</div>
       {WASTE_ORDER.map((id) => {
         const w = WASTEWORKS[id];
-        const locked = w.year > hud.year;
+        const locked = !hud.godMode && w.year > hud.year;
         const active = hud.tool === 'waste' && hud.selectedWaste === id;
         return (
           <div
@@ -92,7 +101,7 @@ export function Toolbar({ onFocusTile }: { onFocusTile: (gx: number, gy: number)
       <div className="tool-sep">Civic</div>
       {CIVIC_ORDER.map((id) => {
         const c = CIVICS[id];
-        const locked = c.year > hud.year;
+        const locked = !hud.godMode && c.year > hud.year;
         const active = hud.tool === 'civic' && hud.selectedCivic === id;
         return (
           <div
