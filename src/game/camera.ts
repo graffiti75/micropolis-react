@@ -1,4 +1,4 @@
-import { ELEV_STEP, ORIGIN_Y, TH2, TW2 } from './constants';
+import { ELEV_MAX, ELEV_STEP, ORIGIN_Y, TH2, TW2 } from './constants';
 import { elevLevel, type GameMap } from './grid';
 import type { Camera, GridPoint } from './types';
 export function isoX(gx: number, gy: number): number { return (gx - gy) * TW2; }
@@ -28,7 +28,7 @@ export function zoomCamera(cam: Camera, factor: number, canvasWidth: number, can
 
 /** Elevation-aware tile picking: test raised diamonds front-to-back, fall back to flat. */
 export function pickTile(map: GameMap, sx: number, sy: number, cam: Camera, canvasWidth: number): GridPoint {
-  for (let lvl = 3; lvl >= 1; lvl--) {
+  for (let lvl = ELEV_MAX; lvl >= 1; lvl--) {
     const p = screenToTile(sx, sy + lvl * ELEV_STEP * cam.z, cam, canvasWidth);
     const t = map[p.gy]?.[p.gx];
     if (t && elevLevel(t) === lvl) return p;

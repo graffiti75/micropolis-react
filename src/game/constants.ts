@@ -8,6 +8,8 @@ export const MAP_SIZES = [
   { label: 'Large', n: 64 },
   { label: 'Huge', n: 96 },
   { label: 'Gigantic', n: 128 },
+  { label: 'Colossal', n: 160 },
+  { label: 'Titanic', n: 192 },
 ] as const;
 export const TW = 32;
 export const TH = 16;
@@ -34,7 +36,9 @@ export const TAX_VALUE: Record<ZoneType, number> = { R: 9, C: 7, I: 6 };
 export const TAX_DEMAND_FACTOR = 0.025;
 export const MAINTENANCE = { road: 0.2, wire: 0.05, pipe: 0.05, subway: 0.15, station: 8, park: 3, plant: 75, pump: 30 } as const;
 /** World-px a tile rises per elevation level (terrain relief). */
-export const ELEV_STEP = 7;
+export const ELEV_STEP = 6;
+/** Highest terrain level (mountains). */
+export const ELEV_MAX = 6;
 export const SUBWAY_YEAR = 1910;
 export const PALETTE = {
   grass: ['#4d8c45', '#478340', '#549250'],

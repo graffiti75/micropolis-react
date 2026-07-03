@@ -110,24 +110,55 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 16px; background: l
 .layer-legend { margin-top: 4px; font-size: 9px; color: #9fc0cc; padding: 0 2px; }
 @media (max-width: 760px) { .layer-label { display: none; } #layerbar { max-width: calc(100% - 90px); } }
 
-/* ---- Ordinances window: cleaner, card-like policy rows ---- */
+
+/* ---- Ordinances: city-hall ledger look ---- */
+.ord-summary {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; margin-bottom: 10px; border-radius: 6px;
+  background: rgba(0,0,0,0.25); font-size: 11px;
+}
+.ord-summary-count { font-weight: 800; letter-spacing: 0.3px; }
+.ord-summary-note { flex: 1; opacity: 0.65; font-size: 10px; }
+.ord-summary-total { font-family: monospace; font-weight: 700; }
+.ord-summary-total.neg { color: var(--danger); }
+.ord-summary-total.pos { color: var(--ok); }
 .ord-list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; }
 .ord-row {
   display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px; margin-bottom: 6px; border-radius: 6px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.14));
-  border: 1px solid rgba(0,0,0,0.35);
+  padding: 9px 12px; margin-bottom: 6px; border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.16));
+  border: 1px solid rgba(0,0,0,0.4);
   transition: background 0.12s ease, border-color 0.12s ease;
 }
-.ord-row:hover { background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(0,0,0,0.1)); }
-.ord-row.on { border-color: rgba(120,220,140,0.55); box-shadow: inset 0 0 0 1px rgba(120,220,140,0.25); }
+.ord-row:hover { background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(0,0,0,0.12)); }
+.ord-row.on { border-color: rgba(120,220,140,0.55); box-shadow: inset 0 0 0 1px rgba(120,220,140,0.22); }
+.ord-row.lockedrow { opacity: 0.55; }
 .ord-ico { font-size: 18px; width: 26px; text-align: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
 .ord-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .ord-name { font-weight: 700; font-size: 12px; letter-spacing: 0.2px; }
-.ord-blurb { font-size: 10px; opacity: 0.75; line-height: 1.25; }
-.ord-cost { font-size: 11px; font-family: monospace; opacity: 0.9; white-space: nowrap; }
+.ord-blurb { font-size: 10px; opacity: 0.75; line-height: 1.3; }
+.ord-cost { font-size: 11px; font-family: monospace; white-space: nowrap; opacity: 0.95; }
 .ord-cost.pos { color: var(--ok); }
-.ord-row .menu-btn.small { min-width: 44px; }
+.ord-year { font-size: 10px; font-family: monospace; opacity: 0.8; white-space: nowrap; }
+/* toggle switch */
+.switch { position: relative; width: 34px; height: 18px; flex: 0 0 auto; cursor: pointer; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .knob {
+  position: absolute; inset: 0; border-radius: 10px;
+  background: #3a3f48; border: 1px solid rgba(0,0,0,0.5);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+  transition: background 0.15s ease;
+}
+.switch .knob::before {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: linear-gradient(180deg, #e8e8ec, #b8b8c0);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  transition: left 0.15s ease;
+}
+.switch input:checked + .knob { background: #3f9e5a; }
+.switch input:checked + .knob::before { left: 18px; }
+.switch.disabled { cursor: default; opacity: 0.5; }
 
-/* Toolbar always scrollable so Waste/Civic/Transit never hide below the fold */
+/* Toolbar always scrollable so no section hides below the fold */
 #toolbar { overflow-y: auto; scrollbar-width: thin; }

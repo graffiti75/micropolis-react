@@ -61,10 +61,12 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
   const cy = isoY(gx + 0.5, gy + 0.5);
   if (tile.t === 'water') {
     const hi = Math.sin(frame / 40 + (gx + gy)) > 0.6;
-    poly(ctx, b, hi ? PALETTE.waterHi : PALETTE.water);
+    const deep = tile.height < 0.06;
+    poly(ctx, b, hi ? (deep ? '#3a7fb5' : PALETTE.waterHi) : (deep ? '#235a88' : PALETTE.water));
     return;
   }
-  const grass = PALETTE.grass[tile.noise % 3];
+  const lv = elevLevel(tile);
+  const grass = lv >= 6 ? '#e8edf2' : lv === 5 ? '#8f8578' : lv === 4 ? '#7d8a5c' : PALETTE.grass[tile.noise % 3];
   if (tile.t === 'grass' || tile.t === 'tree') {
     poly(ctx, b, grass);
     if (tile.t === 'tree') {
@@ -78,12 +80,7 @@ function drawGround(ctx: Ctx, tile: Tile, gx: number, gy: number, frame: number)
     return;
   }
   if (tile.t === 'wire') { poly(ctx, b, grass); return; }
-  if (tile.t === 'road') {
-    poly(ctx, b, '#9a9aa2'); // sidewalk apron
-    const inset = b.map(([x, y]): Pt => [x + (cx - x) * 0.22, y + (cy - y) * 0.22]);
-    poly(ctx, inset, '#3f4046'); // asphalt
-    return;
-  }
+  if (tile.t === 'road') { poly(ctx, b, '#3d3e44'); return; } // continuous asphalt ribbon
   if (tile.t === 'park') { poly(ctx, b, PALETTE.parkTop); return; }
   if (tile.t === 'plant') { poly(ctx, b, '#6a6a70'); return; }
   if (tile.t === 'waste') { poly(ctx, b, '#5a5247'); return; }
@@ -112,13 +109,15 @@ function drawRoadMarkings(ctx: Ctx, map: GameMap, gx: number, gy: number, zoom: 
     { dx: 0, dy: 1, a: b[2], c: b[3] },
     { dx: -1, dy: 0, a: b[3], c: b[0] },
   ];
-  // curb on every edge that does NOT meet another road → roads merge seamlessly
-  ctx.strokeStyle = '#c9c9d2';
-  ctx.lineWidth = 1.1 / zoom;
+  // sidewalk strip + white edge line on every side not joined to another road
   for (const e of edges) {
-    if (!isRoad(e.dx, e.dy)) {
-      ctx.beginPath(); ctx.moveTo(e.a[0], e.a[1]); ctx.lineTo(e.c[0], e.c[1]); ctx.stroke();
-    }
+    if (isRoad(e.dx, e.dy)) continue;
+    const ax = e.a[0] + (cx - e.a[0]) * 0.24, ay = e.a[1] + (cy - e.a[1]) * 0.24;
+    const bx2 = e.c[0] + (cx - e.c[0]) * 0.24, by2 = e.c[1] + (cy - e.c[1]) * 0.24;
+    poly(ctx, [e.a, e.c, [bx2, by2], [ax, ay]], '#a6a6ae');
+    ctx.strokeStyle = '#e6e6ec';
+    ctx.lineWidth = 0.9 / zoom;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
   }
   // dashed yellow lane line running toward each connected road
   const conns = edges.filter((e) => isRoad(e.dx, e.dy));
@@ -136,13 +135,33 @@ function drawRoadMarkings(ctx: Ctx, map: GameMap, gx: number, gy: number, zoom: 
   }
   ctx.setLineDash([]);
 }
-function drawWirePole(ctx: Ctx, gx: number, gy: number, zoom: number): void {
+function drawWirePole(ctx: Ctx, map: GameMap, gx: number, gy: number, zoom: number): void {
   const cx = isoX(gx + 0.5, gy + 0.5);
   const cy = isoY(gx + 0.5, gy + 0.5);
-  ctx.strokeStyle = PALETTE.wire;
+  const H = 14;
+  // sagging cables toward every powered neighbor
+  const links = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const).filter(([dx, dy]) => {
+    const q = map[gy + dy]?.[gx + dx];
+    return q && (q.t === 'wire' || q.t === 'plant');
+  });
+  ctx.strokeStyle = '#26262c';
+  ctx.lineWidth = 1.2 / zoom;
+  for (const [dx, dy] of links) {
+    const ex = isoX(gx + 0.5 + dx * 0.5, gy + 0.5 + dy * 0.5);
+    const ey = isoY(gx + 0.5 + dx * 0.5, gy + 0.5 + dy * 0.5) - H;
+    ctx.beginPath(); ctx.moveTo(cx, cy - H);
+    ctx.quadraticCurveTo((cx + ex) / 2, (cy - H + ey) / 2 + 2.4, ex, ey);
+    ctx.stroke();
+  }
+  // stout pole + double crossarm + insulators
+  ctx.strokeStyle = '#4a3a26';
+  ctx.lineWidth = 2.4 / zoom;
+  ctx.beginPath(); ctx.moveTo(cx, cy + 1); ctx.lineTo(cx, cy - H); ctx.stroke();
   ctx.lineWidth = 1.6 / zoom;
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 10); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - 4, cy - 8); ctx.lineTo(cx + 4, cy - 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 5, cy - H + 2); ctx.lineTo(cx + 5, cy - H + 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 3.4, cy - H + 5); ctx.lineTo(cx + 3.4, cy - H + 5); ctx.stroke();
+  ctx.fillStyle = '#c9d2da';
+  for (const ix of [-5, 5]) { ctx.beginPath(); ctx.arc(cx + ix, cy - H + 1.4, 0.9, 0, Math.PI * 2); ctx.fill(); }
 }
 function drawPipe(ctx: Ctx, tile: Tile, map: GameMap, gx: number, gy: number, zoom: number): void {
   const cx = isoX(gx + 0.5, gy + 0.5);
@@ -203,11 +222,27 @@ function drawStation(ctx: Ctx, gx: number, gy: number): void {
 function drawParkProps(ctx: Ctx, gx: number, gy: number): void {
   const cx = isoX(gx + 0.5, gy + 0.5);
   const cy = isoY(gx + 0.5, gy + 0.5);
-  ctx.fillStyle = '#2e6b33';
-  ctx.beginPath(); ctx.arc(cx - 4, cy - 4, 3, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx + 4, cy - 2, 2.5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d9cfa0';
-  ctx.fillRect(cx - 3, cy + 1, 6, 1.5);
+  // winding gravel path corner-to-corner
+  ctx.strokeStyle = '#cdbf98';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 10, cy + 3); ctx.quadraticCurveTo(cx, cy - 2, cx + 10, cy + 2); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // shade trees
+  for (const [tx, ty, r] of [[-6, -5, 3.4], [6, -3, 2.8]] as const) {
+    ctx.fillStyle = '#5a3d22'; ctx.fillRect(cx + tx - 0.7, cy + ty + 1, 1.4, 4);
+    ctx.fillStyle = '#2e6b33';
+    ctx.beginPath(); ctx.arc(cx + tx, cy + ty, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.14)';
+    ctx.beginPath(); ctx.arc(cx + tx - 1, cy + ty - 1, r * 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  // flowerbeds
+  for (const [fx, fy, col] of [[-2, 4, '#e06a9a'], [1, 5, '#e2c24a'], [4, 4, '#d05a4a']] as const) {
+    ctx.fillStyle = col; ctx.fillRect(cx + fx, cy + fy, 1.4, 1.4);
+  }
+  // bench
+  ctx.fillStyle = '#8a6a42'; ctx.fillRect(cx - 3, cy - 1, 6, 1.4);
+  ctx.fillRect(cx - 3, cy + 0.6, 1, 1.6); ctx.fillRect(cx + 2, cy + 0.6, 1, 1.6);
 }
 function drawZoneBuilding(ctx: Ctx, tile: Tile, gx: number, gy: number, zoom: number, frame: number): void {
   const zone = tile.t as ZoneType;
@@ -345,7 +380,12 @@ function drawWaste(ctx: Ctx, def: WasteDef, tile: Tile, ox: number, oy: number):
     ctx.fillStyle = '#7fae6a'; ctx.fillRect(cx + 3, cy - h + 1, 1.6, 1.6);
     ctx.fillStyle = '#b06a5a'; ctx.fillRect(cx - 1, cy - h - 3, 1.6, 1.6);
     ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 0.9;
-    for (let f = -3; f <= 3; f++) { ctx.beginPath(); ctx.moveTo(cx + f * 4, cy + 6); ctx.lineTo(cx + f * 4, cy + 3); ctx.stroke(); }
+    for (let f = -4; f <= 4; f++) { ctx.beginPath(); ctx.moveTo(cx + f * 3.4, cy + 7); ctx.lineTo(cx + f * 3.4, cy + 4); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(cx - 13.6, cy + 5); ctx.lineTo(cx + 13.6, cy + 5); ctx.stroke(); // fence rail
+    ctx.fillStyle = '#e2b13c'; ctx.fillRect(cx + 6, cy - 2, 5, 3); // dozer
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(cx + 5.5, cy + 1, 6, 1.6);
+    ctx.fillStyle = '#6b5a3a';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 2, 12, 2.2, 0, Math.PI, 0); ctx.fill(); // base strata
     if (tile.lvl >= 100) {
       ctx.fillStyle = '#e2c24a'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
       ctx.fillText('FULL', cx, cy - h - 5); ctx.textAlign = 'left';
@@ -374,41 +414,71 @@ function drawWaste(ctx: Ctx, def: WasteDef, tile: Tile, ox: number, oy: number):
     }
   }
 }
+function winRow(ctx: Ctx, x: number, y: number, cols: number, lit: boolean): void {
+  ctx.fillStyle = lit ? 'rgba(255,238,170,.9)' : 'rgba(45,50,62,.9)';
+  for (let i = 0; i < cols; i++) ctx.fillRect(x + i * 4.2, y, 2.4, 2.8);
+}
 function drawCivic(ctx: Ctx, def: CivicDef, tile: Tile, ox: number, oy: number): void {
-  drawPrismAt(ctx, ox, oy, 2, 2, 17, def.color, shade(def.color, 1.25), shade(def.color, 0.62));
   const cx = isoX(ox + 1, oy + 1);
-  const cy = isoY(ox + 1, oy + 1) - 17;
+  const cy = isoY(ox + 1, oy + 1);
+  const lit = tile.powered;
   if (def.id === 'police') {
-    ctx.fillStyle = '#ffd34a';
+    drawPrismAt(ctx, ox + 0.1, oy + 0.1, 1.8, 1.5, 20, '#54689a', '#6a7fb0', '#3b4a72');
+    drawPrismAt(ctx, ox + 0.55, oy + 1.35, 0.9, 0.55, 11, '#47598a', '#5a6d9e', '#334263'); // entrance
+    winRow(ctx, cx - 9, cy - 17, 5, lit);
+    winRow(ctx, cx - 9, cy - 11, 5, lit);
+    ctx.fillStyle = '#d8dce4'; ctx.fillRect(cx - 1.6, cy + 1, 3.2, 5); // doors
+    ctx.fillStyle = '#ffd34a'; // badge
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
-      const rr = i % 2 ? 2 : 4.4;
+      const rr = i % 2 ? 1.7 : 3.6;
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const px = cx + Math.cos(a) * rr, py = cy + 4 + Math.sin(a) * rr;
+      const px = cx + Math.cos(a) * rr, py = cy - 24 + Math.sin(a) * rr;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a5f8f'; ctx.fillRect(cx - 6, cy - 27.5, 12, 1.6); // roof sign band
   } else if (def.id === 'fire') {
-    ctx.fillStyle = '#e8e0d0';
-    ctx.fillRect(cx - 8, cy + 6, 6, 7); ctx.fillRect(cx + 2, cy + 6, 6, 7);
+    drawPrismAt(ctx, ox + 0.1, oy + 0.25, 1.9, 1.45, 16, '#b0463a', '#c65a4a', '#7e3128');
+    drawPrismAt(ctx, ox + 1.45, oy + 0.15, 0.5, 0.5, 26, '#983c30', '#ad4c3e', '#6d2a22'); // hose tower
+    ctx.fillStyle = '#e8e2d4'; // twin garage bays
+    ctx.fillRect(cx - 9.5, cy - 4, 7, 8.5); ctx.fillRect(cx - 0.5, cy - 4, 7, 8.5);
+    ctx.strokeStyle = '#b8b2a4'; ctx.lineWidth = 0.7;
+    for (const gxp of [-9.5, -0.5]) for (let l = 1; l <= 3; l++) {
+      ctx.beginPath(); ctx.moveTo(cx + gxp, cy - 4 + l * 2.1); ctx.lineTo(cx + gxp + 7, cy - 4 + l * 2.1); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx + 9, cy - 30, 4, 1.6); // tower band
     ctx.fillStyle = '#ff5a4a';
-    ctx.beginPath(); ctx.arc(cx, cy - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 11, cy - 32, 1.5, 0, Math.PI * 2); ctx.fill(); // beacon
+    winRow(ctx, cx - 8, cy - 12, 4, lit);
   } else if (def.id === 'school') {
-    ctx.fillStyle = '#b04a3a';
-    ctx.beginPath(); ctx.moveTo(cx - 9, cy + 3); ctx.lineTo(cx, cy - 5); ctx.lineTo(cx + 9, cy + 3); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx, cy - 13); ctx.stroke();
-    ctx.fillStyle = '#d9483b'; ctx.fillRect(cx, cy - 13, 5, 3);
+    drawPrismAt(ctx, ox + 0.1, oy + 0.35, 1.9, 1.35, 12, '#cdbd97', '#dfd1ad', '#9c8d6c');
+    drawPrismAt(ctx, ox + 0.3, oy + 0.5, 1.5, 1.05, 16, '#b04a3a', '#c65a48', '#7e3328'); // pitched roof mass
+    ctx.fillStyle = '#8a5f3a'; ctx.fillRect(cx - 1.8, cy + 0.5, 3.6, 5.5); // door
+    winRow(ctx, cx - 10, cy - 6, 3, lit);
+    winRow(ctx, cx + 2, cy - 6, 3, lit);
+    ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 1; // flag pole
+    ctx.beginPath(); ctx.moveTo(cx - 12, cy + 4); ctx.lineTo(cx - 12, cy - 12); ctx.stroke();
+    ctx.fillStyle = '#d9483b'; ctx.fillRect(cx - 12, cy - 12, 5, 3);
+    ctx.fillStyle = '#f2ead6'; ctx.fillRect(cx - 3.4, cy - 20, 6.8, 3.2); // roof sign
   } else { // hospital
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 6, cy + 2, 12, 3.4); ctx.fillRect(cx - 1.7, cy - 2.4, 3.4, 12);
-    ctx.fillStyle = '#d9483b'; ctx.fillRect(cx - 4.6, cy + 3, 9.2, 1.6); ctx.fillRect(cx - 0.8, cy - 1, 1.6, 9.2);
+    drawPrismAt(ctx, ox + 0.1, oy + 0.1, 1.8, 1.6, 22, '#eef1f4', '#ffffff', '#b9c2cc');
+    drawPrismAt(ctx, ox + 1.3, oy + 1.2, 0.65, 0.7, 10, '#dfe5ea', '#f2f6f9', '#aab4be'); // ER wing
+    ctx.fillStyle = '#7fb2d8'; // glass bands
+    ctx.fillRect(cx - 10, cy - 18, 14, 2.4);
+    ctx.fillRect(cx - 10, cy - 13, 14, 2.4);
+    ctx.fillRect(cx - 10, cy - 8, 14, 2.4);
+    ctx.fillStyle = '#d9483b'; // cross
+    ctx.fillRect(cx - 5, cy - 26.2, 8, 2.6); ctx.fillRect(cx - 2.3, cy - 28.9, 2.6, 8);
+    ctx.fillStyle = '#c9d2da'; ctx.fillRect(cx + 6, cy + 2, 5, 1.4); // ER canopy
   }
   if (!tile.powered && (Math.floor(Date.now() / 250)) % 2 === 0) {
     ctx.fillStyle = '#ffd400';
     ctx.font = 'bold 9px monospace';
-    ctx.fillText('⚡', cx, cy - 6);
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡', cx, cy - 34);
+    ctx.textAlign = 'left';
   }
-  ctx.textAlign = 'left';
 }
 
 // ---- Data-view overlays -------------------------------------------------
@@ -532,8 +602,9 @@ function drawCliffs(ctx: Ctx, map: GameMap, tile: Tile, gx: number, gy: number):
   const east = map[gy]?.[gx + 1];
   const dEast = (e - (east ? elevLevel(east) : 0)) * ELEV_STEP;
   const dSouth = (e - (south ? elevLevel(south) : 0)) * ELEV_STEP;
-  if (dEast > 0) poly(ctx, [b[1], b[2], [b[2][0], b[2][1] + dEast], [b[1][0], b[1][1] + dEast]], '#6b5136');
-  if (dSouth > 0) poly(ctx, [b[2], b[3], [b[3][0], b[3][1] + dSouth], [b[2][0], b[2][1] + dSouth]], '#54402b');
+  const rocky = e >= 4;
+  if (dEast > 0) poly(ctx, [b[1], b[2], [b[2][0], b[2][1] + dEast], [b[1][0], b[1][1] + dEast]], rocky ? '#7c7468' : '#6b5136');
+  if (dSouth > 0) poly(ctx, [b[2], b[3], [b[3][0], b[3][1] + dSouth], [b[2][0], b[2][1] + dSouth]], rocky ? '#645c50' : '#54402b');
 }
 function drawHover(ctx: Ctx, map: GameMap, hover: GridPoint, tool: ToolId, zoom: number, elevated: boolean): void {
   if (hover.gx < 0 || hover.gy < 0 || hover.gx >= N || hover.gy >= N || tool === 'pan') return;
@@ -616,7 +687,7 @@ export function drawScene(ctx: Ctx, canvas: HTMLCanvasElement, input: SceneInput
       drawGround(ctx, tile, gx, gy, frame);
       drawCliffs(ctx, map, tile, gx, gy);
       if (tile.t === 'road') drawRoadMarkings(ctx, map, gx, gy, cam.z);
-      else if (tile.t === 'wire') drawWirePole(ctx, gx, gy, cam.z);
+      else if (tile.t === 'wire') drawWirePole(ctx, map, gx, gy, cam.z);
       else if (tile.t === 'pump') drawPump(ctx, tile, gx, gy);
       else if (tile.t === 'station') drawStation(ctx, gx, gy);
       else if (tile.t === 'park') drawParkProps(ctx, gx, gy);
