@@ -167,3 +167,22 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 16px; background: l
 .tool.god { border: 1px solid rgba(255,200,80,0.35); background: linear-gradient(180deg, rgba(255,200,80,0.10), rgba(0,0,0,0.2)); }
 .tool.god.active { border-color: rgba(255,200,80,0.9); box-shadow: inset 0 0 6px rgba(255,200,80,0.35); }
 .tool.god.active .cost { color: #ffd34a; font-weight: 700; }
+
+/* ---- SC3K-style category toolbar with flyout submenus ---- */
+.tool-mini-row { display: flex; gap: 4px; margin-bottom: 6px; }
+.tool-mini {
+  flex: 1; text-align: center; padding: 6px 0; border-radius: 5px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(0,0,0,0.18));
+  border: 1px solid rgba(0,0,0,0.4); font-size: 14px;
+}
+.tool-mini:hover { background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(0,0,0,0.12)); }
+.tool-mini.active { border-color: #ffc933; box-shadow: inset 0 0 5px rgba(255,201,51,0.35); }
+.cat-wrap { position: relative; }
+.tool.cat { font-weight: 700; letter-spacing: 0.2px; }
+.tool.cat.open { border-color: #ffc933; }
+.flyout {
+  position: absolute; left: calc(100% + 8px); top: 0; z-index: 60;
+  width: 190px; max-height: 70vh; overflow-y: auto; padding: 6px;
+  border-radius: 8px; box-shadow: 4px 6px 18px rgba(0,0,0,0.55);
+  scrollbar-width: thin;
+}

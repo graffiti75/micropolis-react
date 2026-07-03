@@ -1,8 +1,9 @@
-import { GARBAGE_PER_LEVEL, MAINTENANCE, N, NO_WATER_LEVEL_CAP, TAX_DEMAND_FACTOR, TAX_VALUE, DEFAULT_TAX, YIELD_PER_LEVEL } from './constants';
+import { DENSITIES, GARBAGE_PER_LEVEL, MAINTENANCE, N, NO_WATER_LEVEL_CAP, TAX_DEMAND_FACTOR, TAX_VALUE, DEFAULT_TAX, YIELD_PER_LEVEL } from './constants';
 import { amenityNear, clamp, isZone, roadNear, tileAt, type GameMap } from './grid';
 import { PLANTS } from './plants';
 import { WASTEWORKS } from './wasteworks';
 import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from './civics';
+import { LANDMARKS } from './landmarks';
 import { ZERO_EFFECTS, type OrdEffects } from './ordinances';
 import { ZERO_NEIGHBOR, type NeighborEffects } from './neighbors';
 import { recomputePower } from './power';
@@ -17,6 +18,7 @@ export function takeCensus(map: GameMap): Census {
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = map[y][x];
+      if (isZone(t.t) && t.abandoned) continue; // empty husks pay no tax, house no one
       if (t.t === 'R') pop += t.lvl * YIELD_PER_LEVEL.R;
       else if (t.t === 'C') cJobs += t.lvl * YIELD_PER_LEVEL.C;
       else if (t.t === 'I') iJobs += t.lvl * YIELD_PER_LEVEL.I;
@@ -61,11 +63,24 @@ export function computeServices(map: GameMap, valueDelta = 0, pollutionMult = 1)
           if (c) c.services |= def.service;
         }
     }
+  const lms: Array<[number, number, number]> = [];
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const t = map[y][x];
+      if (t.t === 'landmark' && t.origin?.ox === x && t.origin?.oy === y) lms.push([x, y, LANDMARKS[t.landmarkId ?? 'eiffel'].radius]);
+    }
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
       const t = map[y][x];
       if (!isZone(t.t)) continue;
       let v = 0.45;
+      for (const [lx, ly, lr] of lms)
+        if ((x - lx) * (x - lx) + (y - ly) * (y - ly) <= lr * lr) { v += 0.2; break; } // landmark prestige
+      blight: for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const q = tileAt(map, x + dx, y + dy);
+          if (q && isZone(q.t) && q.abandoned) { v -= 0.13; break blight; } // boarded-up neighbors drag value
+        }
       if (amenityNear(map, x, y)) v += 0.15;
       if (roadNear(map, x, y)) v += 0.05;
       const s = t.services;
@@ -112,15 +127,25 @@ export function developZones(map: GameMap, demand: Demand, rand: () => number = 
     for (let x = 0; x < N; x++) {
       const t = map[y][x];
       if (!isZone(t.t)) continue;
+      if (t.lvl === 0) t.abandoned = false;
       const serviced = t.powered && roadNear(map, x, y);
-      if (!serviced) { if (t.lvl > 0 && rand() < 0.3) t.lvl--; continue; }
+      if (!serviced) {
+        if (t.lvl > 0 && rand() < 0.3) t.lvl--;
+        if (t.lvl >= 1 && rand() < 0.12) t.abandoned = true; // prolonged failure empties the building
+        continue;
+      }
       const d = demand[t.t as ZoneType];
+      if (t.abandoned) {
+        if (d > 0.1 && rand() < 0.25) t.abandoned = false; // reoccupied when services + demand return
+        else continue;
+      }
       const v = t.value;
       let growChance = d * 0.45 * (0.55 + v * 0.9); // land value drives desirability
       if (amenityNear(map, x, y)) growChance += 0.05;
       if (!wasteOk) growChance *= 0.3;
-      const valueCap = v >= 0.8 ? 4 : v >= 0.5 ? 3 : 2; // poor land value caps density
-      const cap = Math.min(valueCap, t.watered ? 4 : NO_WATER_LEVEL_CAP);
+      const dens = DENSITIES[t.density] ?? DENSITIES[1];
+      const valueCap = v >= 0.8 ? 6 : v >= 0.5 ? 4 : 2; // poor land value caps development
+      const cap = Math.min(dens.cap, valueCap, t.watered ? 9 : NO_WATER_LEVEL_CAP);
       if (d > 0 && t.lvl < cap && rand() < growChance) t.lvl++;
       else if (t.lvl > cap && rand() < 0.18) t.lvl--;
       else if (!wasteOk && t.lvl > 1 && rand() < 0.08) t.lvl--;
@@ -142,6 +167,7 @@ export function computeBudget(map: GameMap, census: Census, tax: TaxRates, ordin
       else if (t.t === 'plant' && t.origin?.ox === x && t.origin?.oy === y) plantMaint += PLANTS[t.plantId ?? 'coal'].maint;
       else if (t.t === 'waste' && t.origin?.ox === x && t.origin?.oy === y) wasteMaint += WASTEWORKS[t.wasteId ?? 'landfill'].maint;
       else if (t.t === 'civic' && t.origin?.ox === x && t.origin?.oy === y) civicMaint += CIVICS[t.civicId ?? 'police'].maint;
+      else if (t.t === 'landmark' && t.origin?.ox === x && t.origin?.oy === y) civicMaint += LANDMARKS[t.landmarkId ?? 'eiffel'].maint;
     }
   const income = {
     R: Math.round((census.pop * TAX_VALUE.R * tax.R) / 100),

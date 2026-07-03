@@ -3,7 +3,7 @@ import { mulberry32, tileNoise } from './rng';
 import type { Tile, TileType } from './types';
 export type GameMap = Tile[][];
 function makeTile(x: number, y: number): Tile {
-  return { t: 'grass', under: 'none', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, value: 0, services: 0, height: 0.5, traffic: 0 };
+  return { t: 'grass', under: 'none', lvl: 0, powered: false, watered: false, noise: tileNoise(x, y), origin: null, plantId: null, wasteId: null, civicId: null, landmarkId: null, density: 1, abandoned: false, value: 0, services: 0, height: 0.5, traffic: 0 };
 }
 export function createMap(seed = 1337): GameMap {
   const map: GameMap = [];
@@ -106,7 +106,7 @@ export function isZone(t: TileType): t is 'R' | 'C' | 'I' {
 }
 export function conductsPower(tile: Tile): boolean {
   switch (tile.t) {
-    case 'road': case 'wire': case 'park': case 'plant': case 'civic': case 'station':
+    case 'road': case 'wire': case 'park': case 'plant': case 'civic': case 'station': case 'landmark':
     case 'R': case 'C': case 'I': return true;
     default: return false;
   }
@@ -145,7 +145,7 @@ export function amenityNear(map: GameMap, x: number, y: number): boolean {
   for (let dy = -3; dy <= 3; dy++)
     for (let dx = -3; dx <= 3; dx++) {
       const t = tileAt(map, x + dx, y + dy);
-      if (t?.t === 'park' || t?.t === 'water') return true;
+      if (t?.t === 'park' || t?.t === 'water' || t?.t === 'landmark') return true;
     }
   return false;
 }

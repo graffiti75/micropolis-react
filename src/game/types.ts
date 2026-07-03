@@ -10,6 +10,11 @@ export interface Tile {
   plantId: PlantId | null;
   wasteId: WasteId | null;
   civicId: CivicId | null;
+  landmarkId: LandmarkId | null;
+  /** Zoned density tier: 1 light, 2 medium, 3 dense. */
+  density: number;
+  /** True when the building emptied out after prolonged service failure. */
+  abandoned: boolean;
   /** Land value 0..1 (zones), recomputed each month. */
   value: number;
   /** Service-coverage bitmask (police/fire/health/edu). */
@@ -23,12 +28,13 @@ export type PlantId =
   | 'coal' | 'oil' | 'gas' | 'nuclear' | 'wind' | 'solar' | 'microwave' | 'fusion';
 export type TileType =
   | 'grass' | 'tree' | 'water' | 'road' | 'wire' | 'pump' | 'station'
-  | 'park' | 'plant' | 'waste' | 'civic' | 'R' | 'C' | 'I';
+  | 'park' | 'plant' | 'waste' | 'civic' | 'landmark' | 'R' | 'C' | 'I';
 export type UnderType = 'none' | 'pipe' | 'subway';
+export type LandmarkId = 'eiffel';
 export type ZoneType = 'R' | 'C' | 'I';
 export type ToolId =
   | 'select' | 'pan' | 'bulldoze' | 'road' | 'wire' | 'pipe' | 'pump' | 'subway' | 'station'
-  | 'R' | 'C' | 'I' | 'plant' | 'waste' | 'civic' | 'park';
+  | 'R' | 'C' | 'I' | 'plant' | 'waste' | 'civic' | 'park' | 'landmark';
 export type PricedTool = Exclude<ToolId, 'select' | 'pan'>;
 export type WasteId = 'landfill' | 'incinerator' | 'recycling';
 export type CivicId = 'police' | 'fire' | 'school' | 'hospital';
@@ -54,6 +60,7 @@ export interface HudSnapshot {
   funds: number; pop: number; jobs: number; month: number; year: number;
   demand: Demand; taxRates: TaxRates; speed: SpeedSetting; tool: ToolId; godMode: boolean;
   selectedPlant: PlantId; selectedWaste: WasteId; selectedCivic: CivicId;
+  selectedDensity: number; selectedLandmark: LandmarkId;
   ordinances: Record<OrdinanceId, boolean>;
   deals: Record<DealId, boolean>;
   layer: ViewLayer;

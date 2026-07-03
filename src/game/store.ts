@@ -1,4 +1,4 @@
-import { COST, MAX_TAX, MIN_TAX, SPEED_MS, STARTING_FUNDS, defaultTaxRates, setMapSize } from './constants';
+import { COST, DENSITIES, MAX_TAX, MIN_TAX, SPEED_MS, STARTING_FUNDS, defaultTaxRates, setMapSize } from './constants';
 import { clamp, createMap, type GameMap } from './grid';
 import { NewsService } from './news';
 import { recomputePower } from './power';
@@ -8,10 +8,11 @@ import { applyTool } from './tools';
 import { PLANTS, PLANT_ORDER } from './plants';
 import { WASTEWORKS, WASTE_ORDER } from './wasteworks';
 import { CIVICS, CIVIC_ORDER } from './civics';
+import { LANDMARKS } from './landmarks';
 import { ORDINANCES, aggregateOrdinances, defaultOrdinances, ordinanceMonthlyCost, type OrdinanceState } from './ordinances';
 import { DEALS, aggregateDeals, defaultDeals, type DealState } from './neighbors';
 import { decodeSaveInto, encodeSave, saveSize, type SaveData } from './save';
-import type { BudgetReport, CivicId, DealId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, ViewLayer, WasteId, ZoneType } from './types';
+import type { BudgetReport, CivicId, LandmarkId, DealId, Demand, GridPoint, HudSnapshot, OrdinanceId, PlantId, SpeedSetting, TaxRates, ToolId, ViewLayer, WasteId, ZoneType } from './types';
 
 export class GameStore {
   readonly map: GameMap;
@@ -33,6 +34,8 @@ export class GameStore {
   selectedPlant: PlantId = 'coal';
   selectedWaste: WasteId = 'landfill';
   selectedCivic: CivicId = 'police';
+  selectedDensity = 1;
+  selectedLandmark: LandmarkId = 'eiffel';
   inspected: GridPoint | null = null;
 
   private mapVersion = 0;
@@ -66,7 +69,7 @@ export class GameStore {
     return {
       funds: this.funds, pop: this.pop, jobs: this.jobs, month: this.month, year: this.year,
       demand: { ...this.demand }, taxRates: { ...this.taxRates }, speed: this.speed, tool: this.tool,
-      selectedPlant: this.selectedPlant, selectedWaste: this.selectedWaste, selectedCivic: this.selectedCivic,
+      selectedPlant: this.selectedPlant, selectedWaste: this.selectedWaste, selectedCivic: this.selectedCivic, selectedDensity: this.selectedDensity, selectedLandmark: this.selectedLandmark,
       ordinances: { ...this.ordinances },
       deals: { ...this.deals },
       layer: this.layer,
@@ -128,6 +131,14 @@ export class GameStore {
     this.notify();
   }
 
+  setZone(zone: 'R' | 'C' | 'I', density: number): void {
+    this.selectedDensity = density;
+    this.setTool(zone);
+  }
+  setLandmark(id: LandmarkId): void {
+    this.selectedLandmark = id;
+    this.setTool('landmark');
+  }
   setCivic(id: CivicId): void {
     if (CIVICS[id].year > this.year) {
       this.showToast(`${CIVICS[id].name} unlocks in ${CIVICS[id].year}`);
@@ -180,6 +191,8 @@ export class GameStore {
     const cost = this.tool === 'plant' ? PLANTS[this.selectedPlant].cost
       : this.tool === 'waste' ? WASTEWORKS[this.selectedWaste].cost
       : this.tool === 'civic' ? CIVICS[this.selectedCivic].cost
+      : this.tool === 'landmark' ? LANDMARKS[this.selectedLandmark].cost
+      : (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') ? COST[this.tool] * DENSITIES[this.selectedDensity].mult
       : COST[this.tool];
     if (this.funds < cost) {
       if (!this.inStroke) this.showToast(`Not enough funds (§${cost.toLocaleString()})`);
@@ -188,16 +201,19 @@ export class GameStore {
     const buildId = this.tool === 'plant' ? this.selectedPlant
       : this.tool === 'waste' ? this.selectedWaste
       : this.tool === 'civic' ? this.selectedCivic
+      : this.tool === 'landmark' ? this.selectedLandmark
       : undefined;
     const result = applyTool(this.map, this.tool, gx, gy, buildId, this.layer === 'underground');
     if (!result.ok) { if (result.reason && !this.inStroke) this.showToast(result.reason); return; }
     if (!result.changedMap) return;
+    if (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') { this.map[gy][gx].density = this.selectedDensity; this.funds -= COST[this.tool] * DENSITIES[this.selectedDensity].mult - result.cost; }
     this.funds -= result.cost;
     this.mapVersion++;
     if (this.tool === 'plant') this.news.push(`New ${PLANTS[this.selectedPlant].name} plant comes online …`);
     else if (this.tool === 'waste') this.news.push(`New ${WASTEWORKS[this.selectedWaste].name} opens … not in my backyard …`);
     else if (this.tool === 'civic') this.news.push(`New ${CIVICS[this.selectedCivic].name} now serving the city …`);
     else if (this.tool === 'station') this.news.push('Subway station opens … mind the gap …');
+    else if (this.tool === 'landmark') this.news.push(`${LANDMARKS[this.selectedLandmark].name} rises over the skyline … postcards sell out citywide …`);
     else if (this.tool === 'pump') this.news.push('New water pump starts drawing from the lake … fish unimpressed …');
     if (this.inStroke) {
       this.strokeChanged = true;

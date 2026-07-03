@@ -11,6 +11,7 @@ function tileColor(map: GameMap, gx: number, gy: number): RGB {
     case 'wire': return [122, 106, 74];
     case 'pump': return [90, 166, 198];
     case 'station': return [235, 140, 60];
+    case 'landmark': return [212, 175, 55];
     case 'park': return [95, 174, 87];
     case 'plant': return [200, 60, 50];
     case 'waste': return [120, 100, 60];

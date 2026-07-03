@@ -1,5 +1,6 @@
 import { useGameStore, useHud } from '../game/context';
-import { PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
+import { DENSITIES, PUMP_CAPACITY, YIELD_PER_LEVEL } from '../game/constants';
+import { LANDMARKS } from '../game/landmarks';
 import { adjacentToWater, isZone, roadNear, tileAt } from '../game/grid';
 import { PLANTS } from '../game/plants';
 import { WASTEWORKS } from '../game/wasteworks';
@@ -7,7 +8,7 @@ import { CIVICS, S_POLICE, S_FIRE, S_HEALTH, S_EDU } from '../game/civics';
 import type { ZoneType } from '../game/types';
 const NAMES: Record<string, string> = {
   grass: 'Open Land', tree: 'Forest', water: 'Lake', road: 'Road', wire: 'Power Line',
-  station: 'Subway Station', pump: 'Water Pump', R: 'Residential Zone', C: 'Commercial Zone',
+  station: 'Subway Station', pump: 'Water Pump', landmark: 'Landmark', R: 'Residential Zone', C: 'Commercial Zone',
   I: 'Industrial Zone', plant: 'Power Plant', waste: 'Waste Facility', civic: 'Civic Building', park: 'Park',
 };
 const SERVICE_LABELS: Array<[number, string]> = [[S_POLICE, 'Police'], [S_FIRE, 'Fire'], [S_HEALTH, 'Health'], [S_EDU, 'Education']];
@@ -28,6 +29,17 @@ export function InspectPanel() {
         Tile {point.gx}, {point.gy}
         {tile.under !== 'none' && (<><br />Underground: {tile.under === 'pipe' ? (tile.watered ? ok('Water pipe (supplied)') : bad('Water pipe (dry)')) : 'Subway tunnel'}</>)}
         {tile.t === 'station' && (<><br />Serves nearby roads when linked by subway to another station<br />Maintenance: §8/mo</>)}
+        {tile.t === 'landmark' && (
+          <>
+            <br />{LANDMARKS[tile.landmarkId ?? 'eiffel'].name}
+            <br />{LANDMARKS[tile.landmarkId ?? 'eiffel'].blurb}
+            <br />Maintenance: §{LANDMARKS[tile.landmarkId ?? 'eiffel'].maint}/mo
+          </>
+        )}
+        {isZone(tile.t) && (tile.abandoned ? (
+          <><br />{bad('ABANDONED \u2014 no tax, drags neighborhood value')}<br />Restore power + road access and demand to reoccupy</>
+        ) : null)}
+        {isZone(tile.t) && (<><br />Density: {DENSITIES[tile.density ?? 1].label}</>)}
         {isZone(tile.t) && (
           <>
             <br />Density: {tile.lvl ? '▮'.repeat(tile.lvl) : 'undeveloped'}

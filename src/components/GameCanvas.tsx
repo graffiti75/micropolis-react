@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import { createCamera, focusTile, pickTile, screenToTile, zoomCamera, isoY } from '../game/camera';
-import { N, ORIGIN_Y, COST } from '../game/constants';
+import { N, ORIGIN_Y, COST, DENSITIES } from '../game/constants';
 import { useGameStore } from '../game/context';
 import type { Camera, GridPoint, ToolId } from '../game/types';
 import { drawScene } from '../rendering/renderer';
@@ -104,7 +104,8 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       if (!strokeStart) { previewRef.current = null; return; }
       const t = store.tool;
       const cells = isZoneTool(t) ? rectPath(strokeStart, end) : linePath(strokeStart, end);
-      const cost = cells.length * (COST[t as keyof typeof COST] ?? 0);
+      const unit = isZoneTool(t) ? COST[t as keyof typeof COST] * DENSITIES[store.selectedDensity].mult : (COST[t as keyof typeof COST] ?? 0);
+      const cost = cells.length * unit;
       previewRef.current = {
         tool: t,
         cost,
