@@ -194,7 +194,7 @@ export class GameStore {
       : this.tool === 'landmark' ? LANDMARKS[this.selectedLandmark].cost
       : (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') ? COST[this.tool] * DENSITIES[this.selectedDensity].mult
       : COST[this.tool];
-    if (this.funds < cost) {
+    if (!this.godMode && this.funds < cost) {
       if (!this.inStroke) this.showToast(`Not enough funds (§${cost.toLocaleString()})`);
       return;
     }
@@ -203,11 +203,15 @@ export class GameStore {
       : this.tool === 'civic' ? this.selectedCivic
       : this.tool === 'landmark' ? this.selectedLandmark
       : undefined;
-    const result = applyTool(this.map, this.tool, gx, gy, buildId, this.layer === 'underground');
+    const result = applyTool(this.map, this.tool, gx, gy, buildId, this.layer === 'underground', this.godMode);
     if (!result.ok) { if (result.reason && !this.inStroke) this.showToast(result.reason); return; }
     if (!result.changedMap) return;
-    if (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') { this.map[gy][gx].density = this.selectedDensity; this.funds -= COST[this.tool] * DENSITIES[this.selectedDensity].mult - result.cost; }
-    this.funds -= result.cost;
+    if (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') this.map[gy][gx].density = this.selectedDensity;
+    // God Mode builds for free — the whole point is unrestricted testing of every unit.
+    if (!this.godMode) {
+      if (this.tool === 'R' || this.tool === 'C' || this.tool === 'I') this.funds -= COST[this.tool] * DENSITIES[this.selectedDensity].mult;
+      else this.funds -= result.cost;
+    }
     this.mapVersion++;
     if (this.tool === 'plant') this.news.push(`New ${PLANTS[this.selectedPlant].name} plant comes online …`);
     else if (this.tool === 'waste') this.news.push(`New ${WASTEWORKS[this.selectedWaste].name} opens … not in my backyard …`);

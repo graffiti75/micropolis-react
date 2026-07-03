@@ -3,13 +3,12 @@ import type { PricedTool, TaxRates, ZoneType } from './types';
 export let N = 48;
 export function setMapSize(n: number): void { N = n; }
 export const MAP_SIZES = [
-  { label: 'Small', n: 32 },
-  { label: 'Medium', n: 48 },
-  { label: 'Large', n: 64 },
-  { label: 'Huge', n: 96 },
-  { label: 'Gigantic', n: 128 },
-  { label: 'Colossal', n: 160 },
-  { label: 'Titanic', n: 192 },
+  { label: 'Tiny', n: 32 },
+  { label: 'Small', n: 64 },
+  { label: 'Medium', n: 128 },
+  { label: 'Large', n: 256 },
+  { label: 'Huge', n: 512 },
+  { label: 'Colossal', n: 1024 },
 ] as const;
 export const TW = 32;
 export const TH = 16;

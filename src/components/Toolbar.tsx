@@ -39,7 +39,7 @@ function Row({ icon, label, cost, active, locked, lockTip, onPick, title }: { ic
     >
       <span className="ico">{icon}</span>
       {label}
-      <span className="cost">{locked ? `\ud83d\udd12 ${lockTip?.replace(/\\D/g, '') ?? ''}` : cost}</span>
+      <span className="cost">{locked ? `\ud83d\udd12 ${lockTip?.replace(/\D/g, '') ?? ''}` : cost}</span>
     </div>
   );
 }

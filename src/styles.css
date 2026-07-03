@@ -27,7 +27,7 @@ html, body, #root { height: 100%; overflow: hidden; background: #06141a; }
 .rcicol.r span { color: #5fdd7a; } .rcicol.c span { color: #5aa9ff; } .rcicol.i span { color: #ffd34d; }
 .rcicol.r .rcibar { background: #5fdd7a; } .rcicol.c .rcibar { background: #5aa9ff; } .rcicol.i .rcibar { background: #ffd34d; }
 #main { flex: 1; display: flex; min-height: 0; position: relative; }
-#toolbar { width: 108px; display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; z-index: 5; overflow-y: auto; }
+#toolbar { width: 118px; display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; z-index: 50; overflow: visible; }
 .tool { display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 5px 2px 4px; font-size: 10px; gap: 1px; color: var(--text); text-align: center; }
 .tool .ico { font-size: 17px; line-height: 1.1; filter: drop-shadow(1px 1px 0 #000); }
 .tool .cost { font-size: 9px; color: var(--amber-dim); }
@@ -161,7 +161,6 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 16px; background: l
 .switch.disabled { cursor: default; opacity: 0.5; }
 
 /* Toolbar always scrollable so no section hides below the fold */
-#toolbar { overflow-y: auto; scrollbar-width: thin; }
 
 /* God Mode button */
 .tool.god { border: 1px solid rgba(255,200,80,0.35); background: linear-gradient(180deg, rgba(255,200,80,0.10), rgba(0,0,0,0.2)); }

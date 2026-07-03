@@ -104,12 +104,12 @@ export const GameCanvas = forwardRef<GameCanvasHandle>(function GameCanvas(_prop
       if (!strokeStart) { previewRef.current = null; return; }
       const t = store.tool;
       const cells = isZoneTool(t) ? rectPath(strokeStart, end) : linePath(strokeStart, end);
-      const unit = isZoneTool(t) ? COST[t as keyof typeof COST] * DENSITIES[store.selectedDensity].mult : (COST[t as keyof typeof COST] ?? 0);
+      const unit = store.godMode ? 0 : isZoneTool(t) ? COST[t as keyof typeof COST] * DENSITIES[store.selectedDensity].mult : (COST[t as keyof typeof COST] ?? 0);
       const cost = cells.length * unit;
       previewRef.current = {
         tool: t,
         cost,
-        affordable: cost <= store.funds,
+        affordable: store.godMode || cost <= store.funds,
         cells: cells.map((c) => ({ gx: c.gx, gy: c.gy, ok: cellOk(c.gx, c.gy, t) })),
       };
     };

@@ -28,7 +28,7 @@ function placeFacility(map: GameMap, kind: 'plant' | 'waste' | 'civic' | 'landma
   return { ok: true, cost, changedMap: true };
 }
 
-export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId | CivicId | LandmarkId, underground = false): PlaceOutcome {
+export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, buildId?: PlantId | WasteId | CivicId | LandmarkId, underground = false, god = false): PlaceOutcome {
   const tile = tileAt(map, gx, gy);
   if (!tile) return NOOP;
   if (tool === 'select' || tool === 'pan') return NOOP;
@@ -80,7 +80,7 @@ export function applyTool(map: GameMap, tool: ToolId, gx: number, gy: number, bu
   }
   if (tool === 'pump') {
     if (tile.t !== 'grass' && tile.t !== 'tree') return NOOP;
-    if (!adjacentToWater(map, gx, gy)) return { ok: false, reason: 'Pump must touch water' };
+    if (!god && !adjacentToWater(map, gx, gy)) return { ok: false, reason: 'Pump must touch water' };
     tile.t = 'pump'; tile.lvl = 0; tile.origin = { ox: gx, oy: gy };
     return { ok: true, cost: COST.pump, changedMap: true };
   }
