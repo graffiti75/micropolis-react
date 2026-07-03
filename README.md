@@ -4,7 +4,7 @@ A SimCity 3000–inspired isometric city builder that runs entirely in the brows
 React 18 + TypeScript + Vite. No backend, no assets — every building is drawn
 procedurally on a `<canvas>` at 60 fps.
 
-Current version: **v17**. Companion manual: [GUIDANCE.md](./GUIDANCE.md).
+Current version: **v18**. Companion manual: [GUIDANCE.md](./GUIDANCE.md).
 
 ## Quick start
 
@@ -88,6 +88,11 @@ The core design rule: **the game world lives outside React.**
   toolbar with flyout submenus; light/medium/dense zoning (level caps 2/4/6);
   animated cars + pedestrians; abandonment (boarded husks, no tax, blight,
   reoccupation); Eiffel Tower landmark with prestige radius. Save v5.
+- **v18 — Toolbar text-rendering fix.** The v16 flyout rewrite authored its
+  emoji as `\uXXXX` escapes, which are literal text in JSX — category buttons
+  showed raw escape codes. All escapes converted to real characters; release
+  checks now grep the source for escape literals so this class of bug cannot
+  ship again.
 - **v17 — Regression fix + God Mode overhaul + giant maps + docs.**
   Fixed flyouts being clipped by a toolbar `overflow` rule; God Mode now
   builds **free**, ignores every year gate, and lets pumps go anywhere;

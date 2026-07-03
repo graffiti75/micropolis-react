@@ -37,7 +37,7 @@ export function InspectPanel() {
           </>
         )}
         {isZone(tile.t) && (tile.abandoned ? (
-          <><br />{bad('ABANDONED \u2014 no tax, drags neighborhood value')}<br />Restore power + road access and demand to reoccupy</>
+          <><br />{bad('ABANDONED — no tax, drags neighborhood value')}<br />Restore power + road access and demand to reoccupy</>
         ) : null)}
         {isZone(tile.t) && (<><br />Density: {DENSITIES[tile.density ?? 1].label}</>)}
         {isZone(tile.t) && (
