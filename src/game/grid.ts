@@ -117,7 +117,7 @@ export function conductsWater(tile: Tile): boolean {
 /** Quantized terrain level 0..3 used for relief rendering + picking. */
 export function elevLevel(tile: Tile): number {
   if (tile.t === 'water') return 0;
-  return Math.max(0, Math.min(6, Math.floor(tile.height * 7)));
+  return Math.max(0, Math.min(49, Math.floor(tile.height * 50)));
 }
 export function adjacentToWater(map: GameMap, x: number, y: number): boolean {
   return (

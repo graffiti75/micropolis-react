@@ -121,4 +121,11 @@ an amenity. Put it downtown and watch Dense zones climb.
 - Minimap: gold = landmark, orange = station; the Underground layer shows
   blue supplied pipes, dark dry ones, and gold-tie subway tunnels.
 
+## 12. Custom sprites (modding)
+
+The game bakes its own sprites, but you can replace any building's art
+without touching code: put images plus a `manifest.json` in `public/sprites/`
+(key patterns are listed in README.md) and reload. Ideal for CC0 packs like
+Kenney's isometric buildings.
+
 Have fun, Mayor.

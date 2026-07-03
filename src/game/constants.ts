@@ -41,9 +41,9 @@ export const DENSITIES: Record<number, { label: string; mult: number; cap: numbe
   3: { label: 'Dense', mult: 8, cap: 6 },
 };
 /** World-px a tile rises per elevation level (terrain relief). */
-export const ELEV_STEP = 6;
+export const ELEV_STEP = 1.6;
 /** Highest terrain level (mountains). */
-export const ELEV_MAX = 6;
+export const ELEV_MAX = 49; // 50 elevation levels, SC3K-style smooth relief
 export const SUBWAY_YEAR = 1910;
 export const PALETTE = {
   grass: ['#4d8c45', '#478340', '#549250'],
