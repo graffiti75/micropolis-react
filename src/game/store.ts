@@ -110,7 +110,7 @@ export class GameStore {
   }
 
   setPlant(id: PlantId): void {
-    if (PLANTS[id].year > this.year) {
+    if (!this.godMode && PLANTS[id].year > this.year) {
       this.showToast(`${PLANTS[id].name} unlocks in ${PLANTS[id].year}`);
       return;
     }
@@ -121,7 +121,7 @@ export class GameStore {
   }
 
   setWaste(id: WasteId): void {
-    if (WASTEWORKS[id].year > this.year) {
+    if (!this.godMode && WASTEWORKS[id].year > this.year) {
       this.showToast(`${WASTEWORKS[id].name} unlocks in ${WASTEWORKS[id].year}`);
       return;
     }
@@ -140,7 +140,7 @@ export class GameStore {
     this.setTool('landmark');
   }
   setCivic(id: CivicId): void {
-    if (CIVICS[id].year > this.year) {
+    if (!this.godMode && CIVICS[id].year > this.year) {
       this.showToast(`${CIVICS[id].name} unlocks in ${CIVICS[id].year}`);
       return;
     }
@@ -165,7 +165,7 @@ export class GameStore {
     this.notify();
   }
   toggleOrdinance(id: OrdinanceId): void {
-    if (ORDINANCES[id].year > this.year) {
+    if (!this.godMode && ORDINANCES[id].year > this.year) {
       this.showToast(`${ORDINANCES[id].name} unlocks in ${ORDINANCES[id].year}`);
       return;
     }
